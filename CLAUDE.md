@@ -13,9 +13,15 @@ This repository's root is the plan's `backend/` folder, with `simulator/` and `m
 - `make simulate SEED=42`: write synthetic traffic to `data/seed-42/`. Only evaluation code may read `labels/`
 - `make test`: unit tests, no services needed
 - `make test-integration`: tests against the running stack
+- `make test-latency`: p95 of the evaluate endpoint; run it on its own
 - `make lint` / `make format`
 
 Local ports, all on 127.0.0.1: API 8000, Postgres 5434, Redis 6380.
+
+## API keys
+
+Send `X-API-Key`. `SERVICE_API_KEY` is for `/v1/events` and `/v1/transfers/evaluate`; `ANALYST_API_KEY` is for
+alerts, resolving and metrics. `REPLAY_MODE=true` lets clients set `occurred_at` and is for simulated data only.
 
 ## Database users
 

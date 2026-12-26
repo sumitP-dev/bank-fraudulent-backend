@@ -43,3 +43,20 @@ def test_unsafe_settings_stop_startup(test_env, changes):
         test_env.setenv(name, value)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/v1/alerts"),
+        ("GET", "/v1/alerts/alt_1"),
+        ("POST", "/v1/alerts/alt_1/resolve"),
+        ("GET", "/v1/metrics"),
+    ],
+)
+@pytest.mark.parametrize("key", [None, "wrong", TEST_ENV["SERVICE_API_KEY"]])
+def test_the_bank_key_cannot_read_or_resolve_alerts(client, method, path, key):
+    headers = {} if key is None else {"X-API-Key": key}
+    body = {"action": "RELEASE", "note": "x"}
+    json = body if method == "POST" else None
+    assert client.request(method, path, json=json, headers=headers).status_code == 401

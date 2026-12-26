@@ -3,7 +3,7 @@ from typing import Annotated
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from app.models.enums import DecisionAction
-from app.schemas.common import Id, RequestModel, Text
+from app.schemas.common import Id, RequestModel, text
 
 
 class EvaluateRequest(RequestModel):
@@ -15,7 +15,7 @@ class EvaluateRequest(RequestModel):
     amount_paise: Annotated[int, Field(strict=True, gt=0, le=10**15)]
     maker_id: Id
     checker_id: Id | None = None
-    remarks: Annotated[Text, StringConstraints(max_length=500)] = ""
+    remarks: text(max_length=500) = ""
     occurred_at: AwareDatetime | None = None
 
 

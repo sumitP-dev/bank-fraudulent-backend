@@ -22,7 +22,10 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["integration: needs the Docker Compose services running"]
+markers = [
+    "integration: needs the Docker Compose services running",
+    "latency: speed test, needs the services and an otherwise idle machine",
+]
 
 [tool.ruff]
 line-length = 100

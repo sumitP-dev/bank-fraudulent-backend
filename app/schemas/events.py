@@ -10,16 +10,16 @@ from pydantic import (
 )
 
 from app.models.enums import EventType
-from app.schemas.common import Id, RequestModel, Text
+from app.schemas.common import Id, RequestModel, text
 
-MetadataValue = Annotated[Text, StringConstraints(max_length=200)] | bool | int | None
+MetadataValue = text(max_length=200) | bool | int | None
 TRANSFER_STEPS = (EventType.TRANSFER_CREATED, EventType.TRANSFER_APPROVED)
 
 
 class NewDevice(BaseModel):
     """Metadata required on DEVICE_ADDED."""
 
-    fingerprint: Annotated[Text, StringConstraints(min_length=1, max_length=128)]
+    fingerprint: text(min_length=1, max_length=128)
 
 
 class NewBeneficiary(BaseModel):
@@ -39,9 +39,7 @@ class EventIn(RequestModel):
     device_id: Id | None = None
     ip: IPvAnyAddress | None = None
     transfer_id: Id | None = None
-    metadata: dict[Annotated[Text, StringConstraints(max_length=64)], MetadataValue] = Field(
-        default_factory=dict, max_length=20
-    )
+    metadata: dict[text(max_length=64), MetadataValue] = Field(default_factory=dict, max_length=20)
     occurred_at: AwareDatetime | None = None
 
     @model_validator(mode="after")

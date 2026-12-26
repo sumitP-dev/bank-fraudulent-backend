@@ -157,6 +157,7 @@ def test_database_outage_holds_and_the_retry_is_evaluated(api):
         {"amount_paise": -5},
         {"amount_paise": True},
         {"remarks": "bad\u0000text"},
+        {"remarks": "x" * 501},
         {"is_fraud": False},
         {"beneficiary_id": "ben_unknown"},
         {"maker_id": "usr_unknown"},

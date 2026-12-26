@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 
@@ -11,7 +11,12 @@ def no_control_characters(value: str) -> str:
 
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
-Text = Annotated[str, AfterValidator(no_control_characters)]
+
+
+def text(max_length: int, min_length: int = 0) -> Any:
+    """Trimmed text. The limits must come first, so they apply to the trimmed value."""
+    limits = StringConstraints(strip_whitespace=True, min_length=min_length, max_length=max_length)
+    return Annotated[str, limits, AfterValidator(no_control_characters)]
 
 
 class RequestModel(BaseModel):

@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.alerts import router as alerts_router
 from app.api.events import router as events_router
 from app.api.health import router as health_router
 from app.api.transfers import router as transfers_router
@@ -29,5 +30,6 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(events_router)
     app.include_router(transfers_router)
+    app.include_router(alerts_router)
     app.add_exception_handler(SQLAlchemyError, database_unavailable)
     return app
