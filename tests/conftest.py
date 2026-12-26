@@ -8,15 +8,14 @@ from alembic.config import Config
 from sqlalchemy import URL, create_engine, text
 from sqlalchemy.orm import Session
 
-from app.config import Settings, get_settings
+from app.config import APP_DB_USER, OwnerSettings, get_settings
 from simulator.dataset import generate
 
 ROOT = Path(__file__).resolve().parent.parent
 
 TEST_ENV = {
     "APP_ENV": "production",
-    "POSTGRES_USER": "test",
-    "POSTGRES_PASSWORD": "test-pg-password",
+    "APP_DB_PASSWORD": "test-pg-password",
     "POSTGRES_DB": "test",
     "POSTGRES_HOST": "postgres.invalid",
     "REDIS_HOST": "redis.invalid",
@@ -37,7 +36,7 @@ def test_env(monkeypatch):
 @pytest.fixture(scope="session")
 def database_url():
     """A throwaway migrated database on the local Postgres, dropped afterwards."""
-    admin_url = Settings().database_url
+    admin_url = OwnerSettings().database_url
     name = f"fraud_test_{uuid.uuid4().hex[:12]}"
     url = admin_url.set(database=name)
     admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
@@ -56,6 +55,17 @@ def database_url():
 def db(database_url):
     """A session whose changes are rolled back after each test."""
     engine = create_engine(database_url)
+    with Session(engine) as session:
+        yield session
+        session.rollback()
+    engine.dispose()
+
+
+@pytest.fixture
+def app_db(database_url):
+    """Like db, but as the restricted user the API logs in with."""
+    password = get_settings().app_db_password.get_secret_value()
+    engine = create_engine(database_url.set(username=APP_DB_USER, password=password))
     with Session(engine) as session:
         yield session
         session.rollback()

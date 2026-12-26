@@ -1,7 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from app.config import get_settings
+from app.config import OwnerSettings
 from app.models import Base
 from app.models.base import UtcDateTime
 
@@ -17,7 +17,7 @@ def run_migrations() -> None:
     if context.is_offline_mode():
         raise SystemExit("Offline migrations are not supported")
     # Tests pass their own throwaway database here.
-    url = context.config.attributes.get("url") or get_settings().database_url
+    url = context.config.attributes.get("url") or OwnerSettings().database_url
     engine = create_engine(url, poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(

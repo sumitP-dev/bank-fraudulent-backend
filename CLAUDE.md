@@ -17,6 +17,11 @@ This repository's root is the plan's `backend/` folder, with `simulator/` and `m
 
 Local ports, all on 127.0.0.1: API 8000, Postgres 5434, Redis 6380.
 
+## Database users
+
+- `POSTGRES_USER` owns the database and is for migrations only.
+- `fraud_app` is what the API uses. A new table or a new kind of write needs a `GRANT` in its migration.
+
 ## Rules
 
 1. Work on **one phase at a time**. Stop after each phase, show the test results, and wait for approval.

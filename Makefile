@@ -1,14 +1,16 @@
 .PHONY: env up migrate down logs simulate test test-integration lint format
 
-env:               ## Create .env with random passwords (never overwrites)
+env:               ## Create .env with random passwords, or add missing settings
 	@python3 scripts/create_env.py
 
-up: env            ## Start Postgres, Redis and the API, then apply migrations
-	docker compose up -d --build --wait
+up: env            ## Start Postgres, Redis and the API, with migrations applied
+	docker compose up -d --wait postgres redis
 	$(MAKE) migrate
+	docker compose up -d --build --wait
 
 migrate:           ## Bring the local database to the latest schema
 	uv run alembic upgrade head
+	uv run python -m scripts.set_app_password
 
 down:              ## Stop everything; data is kept
 	docker compose down

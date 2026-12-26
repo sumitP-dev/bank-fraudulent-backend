@@ -36,8 +36,8 @@ services:
     build: .
     environment:
       APP_ENV: ${APP_ENV:-production}
-      POSTGRES_USER: ${POSTGRES_USER:?run make env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make env}
+      # Only the restricted user. The owner password stays out of this container.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run make env}
       POSTGRES_DB: ${POSTGRES_DB:?run make env}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"

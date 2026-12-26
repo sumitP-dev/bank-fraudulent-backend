@@ -10,7 +10,7 @@ def test_passwords_are_hidden_when_settings_are_printed(test_env):
     assert "test-redis-password" not in printed
 
 
-@pytest.mark.parametrize("name", ["POSTGRES_PASSWORD", "REDIS_PASSWORD"])
+@pytest.mark.parametrize("name", ["APP_DB_PASSWORD", "REDIS_PASSWORD"])
 def test_missing_password_stops_startup(test_env, name):
     test_env.delenv(name)
     with pytest.raises(ValidationError):
