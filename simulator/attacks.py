@@ -6,7 +6,6 @@ Attack days are spread over the month, so a split by time has attacks on both si
 from datetime import datetime
 from random import Random
 
-from app.models.enums import EventType
 from simulator.normal import REMARKS, usual_amount, whole_rupees
 from simulator.world import (
     Beneficiary,
@@ -139,7 +138,7 @@ def register_device(
     fingerprint: str | None = None,
 ) -> Session:
     session = Session(user, world.add_device(rng, user, at, fingerprint), ip)
-    world.record(rng, EventType.DEVICE_ADDED, session, at)
+    world.record_new_device(rng, session, at)
     return session
 
 

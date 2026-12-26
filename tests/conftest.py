@@ -1,15 +1,21 @@
 import uuid
 from collections import defaultdict
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import URL, create_engine, text
 from sqlalchemy.orm import Session
 
+from app.clients import get_engine, get_redis
 from app.config import APP_DB_USER, OwnerSettings, get_settings
+from app.features.velocity import VelocityCounter, get_velocity_counter
+from app.main import create_app
 from simulator.dataset import generate
+from tests.api_helpers import Api
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,6 +26,9 @@ TEST_ENV = {
     "POSTGRES_HOST": "postgres.invalid",
     "REDIS_HOST": "redis.invalid",
     "REDIS_PASSWORD": "test-redis-password",
+    "SERVICE_API_KEY": "test-service-key-" + "s" * 32,
+    "ANALYST_API_KEY": "test-analyst-key-" + "a" * 32,
+    "REPLAY_MODE": "false",
 }
 
 
@@ -33,8 +42,8 @@ def test_env(monkeypatch):
     get_settings.cache_clear()
 
 
-@pytest.fixture(scope="session")
-def database_url():
+@contextmanager
+def temporary_database():
     """A throwaway migrated database on the local Postgres, dropped afterwards."""
     admin_url = OwnerSettings().database_url
     name = f"fraud_test_{uuid.uuid4().hex[:12]}"
@@ -49,6 +58,33 @@ def database_url():
         with admin.connect() as connection:
             connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
         admin.dispose()
+
+
+@pytest.fixture(scope="session")
+def database_url():
+    with temporary_database() as url:
+        yield url
+
+
+@pytest.fixture(scope="module")
+def api():
+    """The real API as the restricted user, on its own database and its own Redis keys."""
+    with temporary_database() as url, pytest.MonkeyPatch.context() as env:
+        env.setenv("POSTGRES_DB", url.database)
+        env.setenv("APP_ENV", "development")
+        env.setenv("REPLAY_MODE", "true")
+        get_settings.cache_clear()
+        get_engine.cache_clear()
+        app = create_app()
+        counter = VelocityCounter(get_redis(), prefix=f"test-{uuid.uuid4().hex}")
+        app.dependency_overrides[get_velocity_counter] = lambda: counter
+        owner = create_engine(url)
+        with TestClient(app) as client:
+            yield Api(app, client, owner)
+        owner.dispose()
+        get_engine().dispose()
+    get_settings.cache_clear()
+    get_engine.cache_clear()
 
 
 @pytest.fixture

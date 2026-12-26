@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -37,6 +37,21 @@ class Settings(DatabaseSettings):
     redis_host: str
     redis_port: int = 6379
     redis_password: SecretStr
+
+    # Bank systems send events and transfers. Analysts read alerts and resolve them.
+    service_api_key: SecretStr = Field(min_length=32)
+    analyst_api_key: SecretStr = Field(min_length=32)
+
+    # Lets clients set the time of an event, for replaying simulated traffic only.
+    replay_mode: bool = False
+
+    @model_validator(mode="after")
+    def check_safety(self) -> "Settings":
+        if self.replay_mode and self.app_env == "production":
+            raise ValueError("REPLAY_MODE is not allowed in production")
+        if self.service_api_key == self.analyst_api_key:
+            raise ValueError("SERVICE_API_KEY and ANALYST_API_KEY must be different")
+        return self
 
     @property
     def database_url(self) -> URL:

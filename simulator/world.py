@@ -179,15 +179,18 @@ class World:
         device = self.add_device(rng, user, at)
         self._devices_by_user[user.id].append(device)
         session = Session(user, device, self._home_ips[user.id])
-        self.record(rng, EventType.DEVICE_ADDED, session, at)
+        self.record_new_device(rng, session, at)
         return session
 
     def add_payee_online(self, rng: Random, session: Session, at: datetime) -> Beneficiary:
         account = next(a for a in self.accounts if a.id == session.user.account_id)
         payee = self.add_payee(rng, account, at)
-        self.record(
-            rng, EventType.BENEFICIARY_ADDED, session, at, metadata={"beneficiary_id": payee.id}
-        )
+        metadata = {
+            "beneficiary_id": payee.id,
+            "bank_code": payee.bank_code,
+            "account_ref": payee.account_ref,
+        }
+        self.record(rng, EventType.BENEFICIARY_ADDED, session, at, metadata=metadata)
         return payee
 
     # Actions
@@ -214,6 +217,10 @@ class World:
                 occurred_at=at,
             )
         )
+
+    def record_new_device(self, rng: Random, session: Session, at: datetime) -> None:
+        metadata = {"fingerprint": session.device.fingerprint}
+        self.record(rng, EventType.DEVICE_ADDED, session, at, metadata=metadata)
 
     def login(self, rng: Random, session: Session, at: datetime, failures: int = 0) -> None:
         """Log in at `at`, after some failed attempts in the minutes before."""
