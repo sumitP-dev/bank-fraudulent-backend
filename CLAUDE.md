@@ -1,0 +1,26 @@
+# Fraud detection backend
+
+API, rules, ML, simulator and AI investigator. The full plan is in `PLAN.md`.
+The dashboard lives in a separate repository (`frontend`), so ignore the `dashboard/` folder in the plan.
+This repository's root is the plan's `backend/` folder, with `simulator/` and `ml/` beside `app/`.
+
+## Commands
+
+- `make up`: create `.env` if missing, then start Postgres, Redis and the API
+- `make down`: stop everything, keeping data
+- `make test`: unit tests, no services needed
+- `make test-integration`: tests against the running stack
+- `make lint` / `make format`
+
+Local ports, all on 127.0.0.1: API 8000, Postgres 5434, Redis 6380.
+
+## Rules
+
+1. Work on **one phase at a time**. Stop after each phase, show the test results, and wait for approval.
+2. Write tests with each feature. A phase is done only when every "Done when" item passes.
+3. Use synthetic or public data only. Never connect to, scan or test a real bank system.
+4. The AI agent is **read-only**. It must never approve, release, block or move money.
+5. Every decision must be explainable: store the rules that fired, the score and the evidence.
+6. Store money as integer paise, never floats. Store times in UTC.
+7. Never commit secrets. Keep `.env` in `.gitignore` and maintain `.env.example`.
+8. Do not add services or libraries outside this plan without asking.
