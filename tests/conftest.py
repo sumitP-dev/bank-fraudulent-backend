@@ -1,6 +1,15 @@
-import pytest
+import uuid
+from pathlib import Path
 
-from app.config import get_settings
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import URL, create_engine, text
+from sqlalchemy.orm import Session
+
+from app.config import Settings, get_settings
+
+ROOT = Path(__file__).resolve().parent.parent
 
 TEST_ENV = {
     "APP_ENV": "production",
@@ -21,3 +30,37 @@ def test_env(monkeypatch):
     get_settings.cache_clear()
     yield monkeypatch
     get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def database_url():
+    """A throwaway migrated database on the local Postgres, dropped afterwards."""
+    admin_url = Settings().database_url
+    name = f"fraud_test_{uuid.uuid4().hex[:12]}"
+    url = admin_url.set(database=name)
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f"CREATE DATABASE {name}"))
+    try:
+        command.upgrade(alembic_config(url), "head")
+        yield url
+    finally:
+        with admin.connect() as connection:
+            connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
+        admin.dispose()
+
+
+@pytest.fixture
+def db(database_url):
+    """A session whose changes are rolled back after each test."""
+    engine = create_engine(database_url)
+    with Session(engine) as session:
+        yield session
+        session.rollback()
+    engine.dispose()
+
+
+def alembic_config(url: URL) -> Config:
+    config = Config(ROOT / "alembic.ini")
+    config.attributes["url"] = url
+    return config

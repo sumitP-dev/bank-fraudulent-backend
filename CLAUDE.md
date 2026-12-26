@@ -6,7 +6,9 @@ This repository's root is the plan's `backend/` folder, with `simulator/` and `m
 
 ## Commands
 
-- `make up`: create `.env` if missing, then start Postgres, Redis and the API
+- `make up`: create `.env` if missing, then start Postgres, Redis and the API, and apply migrations
+- `make migrate`: apply migrations only
+- `uv run alembic revision --autogenerate -m "..."`: new migration; review it by hand (triggers and CHECKs are not detected)
 - `make down`: stop everything, keeping data
 - `make test`: unit tests, no services needed
 - `make test-integration`: tests against the running stack
