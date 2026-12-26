@@ -2,38 +2,14 @@ import json
 import os
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import timedelta
 
 import pytest
 
 from app.models.enums import AccountType, EventType
-from simulator.dataset import generate
 from simulator.world import END, START
 from tests.conftest import ROOT
-
-
-@pytest.fixture(scope="session")
-def world():
-    return generate(42)
-
-
-@pytest.fixture(scope="session")
-def scenarios(world):
-    """Transfers grouped by their true scenario."""
-    names = {label.transfer_id: label.scenario for label in world.labels}
-    grouped = defaultdict(list)
-    for transfer in world.transfers:
-        grouped[names[transfer.id]].append(transfer)
-    return grouped
-
-
-@pytest.fixture(scope="session")
-def events_by_transfer(world):
-    grouped = defaultdict(list)
-    for event in world.events:
-        grouped[event.transfer_id].append(event)
-    return grouped
 
 
 @pytest.fixture(scope="session")

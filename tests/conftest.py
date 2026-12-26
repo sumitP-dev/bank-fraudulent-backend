@@ -1,4 +1,5 @@
 import uuid
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import URL, create_engine, text
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from simulator.dataset import generate
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -64,3 +66,26 @@ def alembic_config(url: URL) -> Config:
     config = Config(ROOT / "alembic.ini")
     config.attributes["url"] = url
     return config
+
+
+@pytest.fixture(scope="session")
+def world():
+    return generate(42)
+
+
+@pytest.fixture(scope="session")
+def scenarios(world):
+    """Transfers grouped by their true scenario."""
+    names = {label.transfer_id: label.scenario for label in world.labels}
+    grouped = defaultdict(list)
+    for transfer in world.transfers:
+        grouped[names[transfer.id]].append(transfer)
+    return grouped
+
+
+@pytest.fixture(scope="session")
+def events_by_transfer(world):
+    grouped = defaultdict(list)
+    for event in world.events:
+        grouped[event.transfer_id].append(event)
+    return grouped

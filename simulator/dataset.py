@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from simulator.attacks import add_attacks
 from simulator.normal import add_normal_traffic
 from simulator.world import World
 
@@ -13,6 +14,7 @@ from simulator.world import World
 def generate(seed: int) -> World:
     world = World(seed)
     add_normal_traffic(world)
+    add_attacks(world)
     # By time only, so the order says nothing about which transfers are fraud.
     world.events.sort(key=lambda event: (event.occurred_at, event.id))
     world.transfers.sort(key=lambda transfer: (transfer.created_at, transfer.id))
