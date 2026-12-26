@@ -1,4 +1,4 @@
-.PHONY: env up migrate down logs test test-integration lint format
+.PHONY: env up migrate down logs simulate test test-integration lint format
 
 env:               ## Create .env with random passwords (never overwrites)
 	@python3 scripts/create_env.py
@@ -15,6 +15,10 @@ down:              ## Stop everything; data is kept
 
 logs:
 	docker compose logs -f api
+
+SEED ?= 42
+simulate:          ## Write synthetic traffic to data/seed-$(SEED)
+	uv run python -m simulator --seed $(SEED)
 
 test:              ## Unit tests, no services needed
 	uv run pytest -m "not integration"

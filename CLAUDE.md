@@ -10,6 +10,7 @@ This repository's root is the plan's `backend/` folder, with `simulator/` and `m
 - `make migrate`: apply migrations only
 - `uv run alembic revision --autogenerate -m "..."`: new migration; review it by hand (triggers and CHECKs are not detected)
 - `make down`: stop everything, keeping data
+- `make simulate SEED=42`: write synthetic traffic to `data/seed-42/`. Only evaluation code may read `labels/`
 - `make test`: unit tests, no services needed
 - `make test-integration`: tests against the running stack
 - `make lint` / `make format`
