@@ -1,4 +1,4 @@
-.PHONY: env up migrate down logs simulate test test-integration test-latency lint format
+.PHONY: env up migrate down logs simulate report test test-integration test-latency lint format
 
 env:               ## Create .env with random passwords, or add missing settings
 	@python3 scripts/create_env.py
@@ -21,6 +21,9 @@ logs:
 SEED ?= 42
 simulate:          ## Write synthetic traffic to data/seed-$(SEED)
 	uv run python -m simulator --seed $(SEED)
+
+report:            ## Measure detection on simulated traffic; writes reports/seed-$(SEED)/
+	uv run --env-file .env python -m ml.evaluate --seed $(SEED)
 
 test:              ## Unit tests, no services needed
 	uv run pytest -m "not integration and not latency"

@@ -37,6 +37,8 @@ class Settings(DatabaseSettings):
     redis_host: str
     redis_port: int = 6379
     redis_password: SecretStr
+    # Lets measurements run beside the normal counters without mixing with them.
+    redis_key_prefix: str = "velocity"
 
     # Bank systems send events and transfers. Analysts read alerts and resolve them.
     service_api_key: SecretStr = Field(min_length=32)

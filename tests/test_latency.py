@@ -1,9 +1,5 @@
 """Response time over real HTTP, on a database already holding a month of traffic."""
 
-import os
-import socket
-import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -14,9 +10,9 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from app.models import Account, Beneficiary, Device, Event, Transfer, User
+from ml.replay import insert_records
+from ml.sandbox import running_api, temporary_database
 from tests.api_helpers import NOW, Api, Company
-from tests.conftest import ROOT, temporary_database
-from tests.test_simulator_integration import insert_records
 
 pytestmark = pytest.mark.latency
 
@@ -26,9 +22,6 @@ PARALLEL = 10
 
 @pytest.fixture
 def server(world):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
     with temporary_database() as url:
         owner = create_engine(url)
         with owner.begin() as connection:
@@ -38,37 +31,9 @@ def server(world):
         insert_records(owner, [(m, getattr(world, n)) for m, n in zip(models, names, strict=True)])
         with owner.begin() as connection:
             connection.execute(text("ANALYZE"))
-        command = ["-m", "uvicorn", "--factory", "app.main:create_app", "--port", str(port)]
-        process = subprocess.Popen(  # noqa: S603
-            [sys.executable, *command, "--log-level", "warning"],
-            cwd=ROOT,
-            env={
-                **os.environ,
-                "POSTGRES_DB": url.database,
-                "APP_ENV": "development",
-                "REPLAY_MODE": "true",
-            },
-        )
-        try:
-            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
-                wait_until_healthy(client)
-                yield Api(None, client, owner)
-        finally:
-            process.terminate()
-            process.wait(timeout=10)
-            owner.dispose()
-
-
-def wait_until_healthy(client):
-    deadline = time.monotonic() + 20
-    while time.monotonic() < deadline:
-        try:
-            if client.get("/health").status_code == 200:
-                return
-        except httpx.TransportError:
-            pass
-        time.sleep(0.1)
-    raise TimeoutError("the API did not start")
+        with running_api(url) as base_url, httpx.Client(base_url=base_url, timeout=10) as client:
+            yield Api(None, client, owner)
+        owner.dispose()
 
 
 def test_p95_is_under_200_ms(server):

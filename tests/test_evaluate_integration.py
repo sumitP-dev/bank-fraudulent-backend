@@ -124,7 +124,7 @@ def test_redis_outage_holds(api):
     working = api.app.dependency_overrides[get_velocity_counter]
     # No retries, like the real client.
     unreachable = Redis(host="127.0.0.1", port=1, retry=Retry(NoBackoff(), 0))
-    broken = VelocityCounter(unreachable)
+    broken = VelocityCounter(unreachable, prefix="test")
     api.app.dependency_overrides[get_velocity_counter] = lambda: broken
     try:
         response = company.evaluate(body)

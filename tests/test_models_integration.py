@@ -7,7 +7,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError, StatementError
 
 from app.models import Account, AuditLog, Base, Beneficiary, Decision, Event, Transfer, User
 from app.models.enums import AccountType, EventType, UserRole
-from tests.conftest import alembic_config
+from ml.sandbox import alembic_config
 
 pytestmark = pytest.mark.integration
 

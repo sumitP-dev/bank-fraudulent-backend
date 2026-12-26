@@ -13,6 +13,7 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.clients import get_redis
+from app.config import Settings, get_settings
 from app.features.transfer import Velocity
 from app.models import Beneficiary, Transfer
 from app.rules import thresholds as t
@@ -36,7 +37,7 @@ return {redis.call('ZCARD', KEYS[1]), redis.call('ZCARD', KEYS[2])}
 
 
 class VelocityCounter:
-    def __init__(self, redis: Redis, prefix: str = "velocity") -> None:
+    def __init__(self, redis: Redis, prefix: str) -> None:
         self._prefix = prefix
         self._record = redis.register_script(RECORD)
 
@@ -85,5 +86,8 @@ def microseconds(moment: datetime) -> int:
     return round(moment.timestamp() * 1_000_000)
 
 
-def get_velocity_counter(redis: Annotated[Redis, Depends(get_redis)]) -> VelocityCounter:
-    return VelocityCounter(redis)
+def get_velocity_counter(
+    redis: Annotated[Redis, Depends(get_redis)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> VelocityCounter:
+    return VelocityCounter(redis, settings.redis_key_prefix)

@@ -1,28 +1,11 @@
-import json
-from dataclasses import asdict
-
 import pytest
 from sqlalchemy import create_engine, func, select, text
 
 from app.models import Account, Beneficiary, Device, Event, Transfer, User
-from tests.conftest import temporary_database
+from ml.replay import insert_records
+from ml.sandbox import temporary_database
 
 pytestmark = pytest.mark.integration
-
-
-def insert_records(engine, tables):
-    """Bulk load with COPY, which is one stream instead of thousands of INSERTs."""
-    with engine.begin() as connection, connection.connection.cursor() as cursor:
-        for model, records in tables:
-            if not records:
-                continue
-            rows = [asdict(record) for record in records]
-            columns = ", ".join(rows[0])
-            with cursor.copy(f"COPY {model.__tablename__} ({columns}) FROM STDIN") as copy:
-                for row in rows:
-                    copy.write_row(
-                        [json.dumps(v) if isinstance(v, dict) else v for v in row.values()]
-                    )
 
 
 def test_simulated_data_fits_the_database(world):

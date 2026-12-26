@@ -5,10 +5,8 @@ from datetime import timedelta
 
 import pytest
 
-from app.models import Account, Beneficiary, Device, User
+from ml.replay import EVALUATE, load_reference_data, steps_by_account
 from simulator.attacks import AUTH_BYPASS, MASS_DRAIN
-from tests.api_helpers import event_body, transfer_body
-from tests.test_simulator_integration import insert_records
 
 pytestmark = pytest.mark.integration
 
@@ -23,48 +21,14 @@ def replay(api, world, transfers):
     end = {a: max(t.created_at for t in transfers if t.account_id == a) for a in accounts}
     start = {account: moment - timedelta(hours=1) for account, moment in start.items()}
 
-    def in_range(account, moment):
-        return account in accounts and start[account] <= moment <= end[account]
-
-    users = {user.id: user.account_id for user in world.users if user.account_id in accounts}
-    insert_records(
-        api.owner,
-        [
-            (Account, [a for a in world.accounts if a.id in accounts]),
-            (User, [u for u in world.users if u.id in users]),
-            (
-                Device,
-                [
-                    d
-                    for d in world.devices
-                    if d.user_id in users and d.first_seen_at < start[users[d.user_id]]
-                ],
-            ),
-            (
-                Beneficiary,
-                [
-                    b
-                    for b in world.beneficiaries
-                    if b.account_id in accounts and b.added_at < start[b.account_id]
-                ],
-            ),
-        ],
-    )
-    steps = [
-        (event.occurred_at, 0, "/v1/events", event_body(event))
-        for event in world.events
-        if in_range(event.account_id, event.occurred_at)
-    ] + [
-        (transfer.created_at, 1, "/v1/transfers/evaluate", transfer_body(transfer))
-        for transfer in world.transfers
-        if in_range(transfer.account_id, transfer.created_at)
-    ]
+    load_reference_data(api.owner, world, start)
+    steps = steps_by_account(world, {a: (start[a], end[a]) for a in accounts})
     wanted = {transfer.id for transfer in transfers}
     results = {}
-    for _, _, path, body in sorted(steps, key=lambda step: step[:2]):
+    for path, body in (step for account in steps.values() for step in account):
         response = api.post(path, body)
         assert response.status_code in (200, 201), response.text
-        if body.get("transfer_id") in wanted and path.endswith("evaluate"):
+        if path == EVALUATE and body["transfer_id"] in wanted:
             results[body["transfer_id"]] = response.json()
     assert results.keys() == wanted
     return results

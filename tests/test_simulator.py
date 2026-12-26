@@ -8,8 +8,8 @@ from datetime import timedelta
 import pytest
 
 from app.models.enums import AccountType, EventType
+from ml.sandbox import ROOT
 from simulator.world import END, START
-from tests.conftest import ROOT
 
 
 @pytest.fixture(scope="session")

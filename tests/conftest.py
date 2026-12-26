@@ -1,23 +1,18 @@
 import uuid
 from collections import defaultdict
-from contextlib import contextmanager
-from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import URL, create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.clients import get_engine, get_redis
-from app.config import APP_DB_USER, OwnerSettings, get_settings
+from app.config import APP_DB_USER, get_settings
 from app.features.velocity import VelocityCounter, get_velocity_counter
 from app.main import create_app
+from ml.sandbox import temporary_database
 from simulator.dataset import generate
 from tests.api_helpers import Api
-
-ROOT = Path(__file__).resolve().parent.parent
 
 TEST_ENV = {
     "APP_ENV": "production",
@@ -40,24 +35,6 @@ def test_env(monkeypatch):
     get_settings.cache_clear()
     yield monkeypatch
     get_settings.cache_clear()
-
-
-@contextmanager
-def temporary_database():
-    """A throwaway migrated database on the local Postgres, dropped afterwards."""
-    admin_url = OwnerSettings().database_url
-    name = f"fraud_test_{uuid.uuid4().hex[:12]}"
-    url = admin_url.set(database=name)
-    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text(f"CREATE DATABASE {name}"))
-    try:
-        command.upgrade(alembic_config(url), "head")
-        yield url
-    finally:
-        with admin.connect() as connection:
-            connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
-        admin.dispose()
 
 
 @pytest.fixture(scope="session")
@@ -106,12 +83,6 @@ def app_db(database_url):
         yield session
         session.rollback()
     engine.dispose()
-
-
-def alembic_config(url: URL) -> Config:
-    config = Config(ROOT / "alembic.ini")
-    config.attributes["url"] = url
-    return config
 
 
 @pytest.fixture(scope="session")

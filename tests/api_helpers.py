@@ -1,6 +1,5 @@
-import json
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
@@ -10,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Account, Beneficiary, Device, User
-from simulator.dataset import encode
 
 NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 
@@ -110,14 +108,3 @@ class Company:
 
     def evaluate(self, body):
         return self.api.post("/v1/transfers/evaluate", body)
-
-
-def event_body(event):
-    return json.loads(json.dumps(asdict(event), default=encode))
-
-
-def transfer_body(transfer):
-    body = event_body(transfer)
-    body["transfer_id"] = body.pop("id")
-    body["occurred_at"] = body.pop("created_at")
-    return body
