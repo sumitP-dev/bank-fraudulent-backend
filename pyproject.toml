@@ -11,15 +11,16 @@ dependencies = [
     "redis",
     "sqlalchemy",
     "uvicorn",
-    "xgboost>=3.5.0",
 ]
 
 [dependency-groups]
 dev = [
     "httpx",
+    "numpy>=2.5.5",
     "pytest",
     "ruff",
     "scikit-learn>=1.10.0",
+    "xgboost>=3.5.0",
 ]
 
 [tool.uv]

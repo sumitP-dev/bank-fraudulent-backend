@@ -148,11 +148,16 @@ def save(
                 "action": outcome.action,
                 "rule_score": outcome.rule_score,
                 "rules": [reason.rule for reason in outcome.reasons],
-                "features": {k: to_json(v) for k, v in asdict(features).items()},
+                "features": snapshot(features),
             },
         )
     )
     return decision
+
+
+def snapshot(features: TransferFeatures) -> dict[str, Any]:
+    """What the decision was based on, ready for JSON."""
+    return {name: to_json(value) for name, value in asdict(features).items()}
 
 
 def to_json(value: Any) -> Any:

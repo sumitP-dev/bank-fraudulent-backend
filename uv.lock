@@ -116,15 +116,16 @@ dependencies = [
     { name = "redis" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
-    { name = "xgboost" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "httpx" },
+    { name = "numpy" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "scikit-learn" },
+    { name = "xgboost" },
 ]
 
 [package.metadata]
@@ -136,15 +137,16 @@ requires-dist = [
     { name = "redis" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
-    { name = "xgboost", specifier = ">=3.5.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx" },
+    { name = "numpy", specifier = ">=2.5.5" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "scikit-learn", specifier = ">=1.10.0" },
+    { name = "xgboost", specifier = ">=3.5.0" },
 ]
 
 [[package]]
