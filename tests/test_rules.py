@@ -4,7 +4,7 @@ from datetime import timedelta
 import pytest
 
 from app.decision.engine import combine, decide
-from app.features.transfer import TransferFeatures, Velocity
+from app.features.transfer import History, TransferFeatures, Velocity
 from app.models.enums import AccountType, DecisionAction
 from app.rules import (
     r1_new_device_payee,
@@ -28,12 +28,14 @@ CLEAN = TransferFeatures(
     beneficiary_age=DAY * 30,
     device_id="dev_1",
     device_age=DAY * 30,
+    checker_device_age=DAY * 30,
     same_user=False,
     shared_device_ids=(),
     otp_event_id="evt_otp",
     approval_event_id="evt_approval",
     failed_auth_event_ids=(),
     velocity=Velocity(transfers=1, new_beneficiaries=0),
+    history=History(transfers=1, amount_paise=10_000, beneficiaries=1, transfers_to_recent=0),
 )
 RISKY = replace(CLEAN, device_age=timedelta(0), beneficiary_age=timedelta(0), amount_paise=100_000)
 FIVE_FAILURES = tuple(f"evt_{n}" for n in range(5))

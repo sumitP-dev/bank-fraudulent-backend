@@ -3,7 +3,7 @@ from itertools import count
 
 import pytest
 
-from app.features.transfer import Velocity, build_features
+from app.features.transfer import History, Velocity, build_features
 from app.models import Account, Beneficiary, Device, Event, Transfer, User
 
 pytestmark = pytest.mark.integration
@@ -136,3 +136,45 @@ def test_failed_attempts_count_for_thirty_minutes_across_the_account(case):
     case.event("LOGIN_FAILED", case.maker, case.maker_device, ago=-MOMENT)
     case.event("LOGIN_OK", case.maker, case.maker_device)
     assert set(case.features().failed_auth_event_ids) == {event.id for event in inside}
+
+
+def test_newest_device_used_to_approve(case):
+    new_device = case.device(case.checker, age=timedelta(hours=2))
+    assert case.features().checker_device_age is None
+    case.event("TRANSFER_APPROVED", case.checker, case.checker_device)
+    case.event("TRANSFER_APPROVED", case.checker, new_device)
+    assert case.features().checker_device_age == timedelta(hours=2)
+
+
+def test_history_covers_24_hours_of_this_account_and_never_the_future(case):
+    assert case.features().history == History(1, 5, 1, 1)
+    established = case.add(
+        Beneficiary(
+            account_id=case.account.id,
+            bank_code="BANK01",
+            account_ref="2",
+            added_at=NOW - timedelta(days=60),
+        )
+    )
+
+    def earlier(ago, **changes):
+        values = {
+            name: getattr(case.transfer, name)
+            for name in ("account_id", "beneficiary_id", "maker_id", "checker_id")
+        }
+        case.add(
+            Transfer(
+                **{**values, **changes},
+                idempotency_key=f"key-{next(numbers)}",
+                amount_paise=100,
+                created_at=NOW - ago,
+            )
+        )
+
+    earlier(MINUTE)
+    earlier(timedelta(hours=24) - MOMENT, beneficiary_id=established.id)
+    earlier(timedelta(hours=24))
+    earlier(-MOMENT)
+    other = Case(case.db)
+    assert other.features().history == History(1, 5, 1, 1)
+    assert case.features().history == History(3, 205, 2, 2)

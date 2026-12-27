@@ -11,13 +11,21 @@ dependencies = [
     "redis",
     "sqlalchemy",
     "uvicorn",
+    "xgboost>=3.5.0",
 ]
 
 [dependency-groups]
-dev = ["httpx", "pytest", "ruff"]
+dev = [
+    "httpx",
+    "pytest",
+    "ruff",
+    "scikit-learn>=1.10.0",
+]
 
 [tool.uv]
 package = false
+# XGBoost's GPU library, about 300 MB. We only use the CPU.
+override-dependencies = ["nvidia-nccl-cu13; sys_platform == 'never'"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

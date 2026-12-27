@@ -1,4 +1,4 @@
-"""Behaviour features of one transfer, shared by the rules and (from Phase 4) the ML model.
+"""Behaviour features of one transfer, shared by the rules and the ML model.
 
 Only facts known at the moment of the decision are used, so training cannot see the future.
 """
@@ -6,7 +6,7 @@ Only facts known at the moment of the decision are used, so training cannot see 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Account, Beneficiary, Device, Event, Transfer, User
@@ -14,6 +14,7 @@ from app.models.enums import AccountType, EventType, UserRole
 from app.rules import thresholds as t
 
 MAX_EVIDENCE = 50
+HISTORY_WINDOW = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,17 @@ class Velocity:
     # Leaves out transfers to established beneficiaries.
     transfers: int
     new_beneficiaries: int
+
+
+@dataclass(frozen=True)
+class History:
+    """What the account sent in the last 24 hours, including the current transfer."""
+
+    transfers: int
+    amount_paise: int
+    beneficiaries: int
+    # Transfers to beneficiaries that were not established yet.
+    transfers_to_recent: int
 
 
 @dataclass(frozen=True)
@@ -37,6 +49,8 @@ class TransferFeatures:
     # The newest device the maker used for this transfer. None means no device is known.
     device_id: str | None
     device_age: timedelta | None
+    # The newest device used to approve. None means nobody approved.
+    checker_device_age: timedelta | None
 
     same_user: bool
     shared_device_ids: tuple[str, ...]
@@ -47,6 +61,7 @@ class TransferFeatures:
     failed_auth_event_ids: tuple[str, ...]
     # None means the counters could not be read, which must lead to HOLD.
     velocity: Velocity | None
+    history: History
 
     @property
     def is_corporate(self) -> bool:
@@ -87,6 +102,7 @@ def build_features(
 
     # The newest one, so drafting on an old device and verifying on a new one hides nothing.
     device = max(maker_devices, key=lambda d: d.first_seen_at, default=None)
+    checker_device = max(checker_devices, key=lambda d: d.first_seen_at, default=None)
     maker_fingerprints = {d.fingerprint for d in maker_devices}
     shared = {d.id for d in checker_devices if d.fingerprint in maker_fingerprints}
 
@@ -99,13 +115,36 @@ def build_features(
         beneficiary_age=now - beneficiary.added_at,
         device_id=device.id if device else None,
         device_age=now - device.first_seen_at if device else None,
+        checker_device_age=now - checker_device.first_seen_at if checker_device else None,
         same_user=transfer.maker_id == transfer.checker_id,
         shared_device_ids=tuple(sorted(shared)),
         otp_event_id=otp_event_id,
         approval_event_id=approval_event_id,
         failed_auth_event_ids=failed_auth_events(db, transfer.account_id, now),
         velocity=velocity,
+        history=account_history(db, transfer.account_id, now),
     )
+
+
+def account_history(db: Session, account_id: str, now: datetime) -> History:
+    recent = Beneficiary.added_at > Transfer.created_at - t.ESTABLISHED_BENEFICIARY_AGE
+    transfers, amount, beneficiaries, to_recent = db.execute(
+        select(
+            func.count(),
+            func.coalesce(func.sum(Transfer.amount_paise), 0),
+            func.count(distinct(Transfer.beneficiary_id)),
+            func.count().filter(recent),
+        )
+        .select_from(Transfer)
+        .join(Beneficiary, Transfer.beneficiary_id == Beneficiary.id)
+        .where(
+            Transfer.account_id == account_id,
+            Transfer.created_at > now - HISTORY_WINDOW,
+            Transfer.created_at <= now,
+        )
+    ).one()
+    # Postgres adds up bigints as a decimal, which JSON cannot store.
+    return History(transfers, int(amount), beneficiaries, to_recent)
 
 
 def failed_auth_events(db: Session, account_id: str, now: datetime) -> tuple[str, ...]:
