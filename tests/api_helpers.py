@@ -45,7 +45,7 @@ class Api:
 class Company:
     """A corporate account with old devices and payees, ready to make clean transfers."""
 
-    def __init__(self, api: Api, payees: int = 1, payee_age: timedelta = timedelta(days=30)):
+    def __init__(self, api: Api, payees: int = 1, payee_age: timedelta = timedelta(days=60)):
         self.api = api
         name = uuid.uuid4().hex[:12]
         self.account, self.maker, self.checker = f"acc_{name}", f"mk_{name}", f"ck_{name}"

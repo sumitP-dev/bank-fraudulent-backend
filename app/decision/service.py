@@ -15,7 +15,6 @@ from app.features.transfer import TransferFeatures, Velocity, build_features
 from app.features.velocity import VelocityCounter, highest, saved_velocity
 from app.models import Account, Alert, AuditLog, Beneficiary, Decision, Transfer, User
 from app.models.enums import DecisionAction, TransferStatus
-from app.rules import thresholds as t
 from app.schemas.transfers import EvaluateRequest
 
 logger = logging.getLogger(__name__)
@@ -113,9 +112,8 @@ def count_velocity(
     db: Session, counter: VelocityCounter, transfer: Transfer, now: datetime
 ) -> Velocity | None:
     beneficiary = db.get_one(Beneficiary, transfer.beneficiary_id)
-    is_new = now - beneficiary.added_at < t.NEW_BENEFICIARY_AGE
     try:
-        counted = counter.record(transfer, now, is_new)
+        counted = counter.record(transfer, now, now - beneficiary.added_at)
     except RedisError as exc:
         logger.error("Velocity check failed: %s", type(exc).__name__)
         return None

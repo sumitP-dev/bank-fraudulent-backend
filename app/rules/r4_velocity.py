@@ -13,6 +13,10 @@ def check(f: TransferFeatures) -> Reason | None:
     minutes = int(t.VELOCITY_WINDOW.total_seconds() // 60)
     return Reason(
         rule="R4_VELOCITY",
-        detail=f"{transfers} transfers and {new} new beneficiaries in {minutes} minutes",
+        detail=(
+            f"{transfers} transfers to beneficiaries added in the last"
+            f" {t.ESTABLISHED_BENEFICIARY_AGE.days} days, {new} of them new,"
+            f" in {minutes} minutes"
+        ),
         hold=True,
     )

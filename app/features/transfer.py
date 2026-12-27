@@ -20,6 +20,7 @@ MAX_EVIDENCE = 50
 class Velocity:
     """Counts for one account inside the velocity window, including the current transfer."""
 
+    # Leaves out transfers to established beneficiaries.
     transfers: int
     new_beneficiaries: int
 

@@ -19,6 +19,9 @@ APPROVAL_VALID_FOR = timedelta(hours=24)
 
 # R4_VELOCITY
 VELOCITY_WINDOW = timedelta(minutes=10)
+# Payments to beneficiaries known at least this long, such as staff and regular vendors, do not
+# count towards MAX_TRANSFERS. Without this, salary runs and vendor batches are held.
+ESTABLISHED_BENEFICIARY_AGE = timedelta(days=30)
 MAX_TRANSFERS = 10
 MAX_NEW_BENEFICIARIES = 5
 

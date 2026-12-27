@@ -1,10 +1,10 @@
-"""How many transfers an account made in the last few minutes.
+"""How many transfers an account made in the last few minutes, except to established beneficiaries.
 
 Redis counts atomically, so parallel requests each see a different total. Postgres is counted
 as well and the higher number wins, so losing the Redis data cannot reset an account's limit.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends
@@ -25,7 +25,9 @@ RECORD = """
 for _, key in ipairs(KEYS) do
     redis.call('ZREMRANGEBYSCORE', key, '-inf', ARGV[2])
 end
-redis.call('ZADD', KEYS[1], 'NX', ARGV[1], ARGV[3])
+if ARGV[3] ~= '' then
+    redis.call('ZADD', KEYS[1], 'NX', ARGV[1], ARGV[3])
+end
 if ARGV[4] ~= '' then
     redis.call('ZADD', KEYS[2], 'GT', ARGV[1], ARGV[4])
 end
@@ -41,7 +43,7 @@ class VelocityCounter:
         self._prefix = prefix
         self._record = redis.register_script(RECORD)
 
-    def record(self, transfer: Transfer, now: datetime, new_beneficiary: bool) -> Velocity:
+    def record(self, transfer: Transfer, now: datetime, beneficiary_age: timedelta) -> Velocity:
         """Count this transfer and return the totals. Counting it again changes nothing."""
         keys = [
             f"{self._prefix}:{{{transfer.account_id}}}:{name}"
@@ -52,8 +54,8 @@ class VelocityCounter:
             args=[
                 microseconds(now),
                 microseconds(now - t.VELOCITY_WINDOW),
-                transfer.id,
-                transfer.beneficiary_id if new_beneficiary else "",
+                transfer.id if beneficiary_age < t.ESTABLISHED_BENEFICIARY_AGE else "",
+                transfer.beneficiary_id if beneficiary_age < t.NEW_BENEFICIARY_AGE else "",
                 int(t.VELOCITY_WINDOW.total_seconds()) + 60,
             ],
         )
@@ -62,10 +64,12 @@ class VelocityCounter:
 
 def saved_velocity(db: Session, account_id: str, now: datetime) -> Velocity:
     """The same counts from Postgres. It cannot see parallel requests that are not saved yet."""
+    # The age when the transfer was made, as in Redis, not the age now.
+    counts = Beneficiary.added_at > Transfer.created_at - t.ESTABLISHED_BENEFICIARY_AGE
     is_new = Beneficiary.added_at > Transfer.created_at - t.NEW_BENEFICIARY_AGE
     row = db.execute(
         select(
-            func.count(),
+            func.count().filter(counts),
             func.count(distinct(Transfer.beneficiary_id)).filter(is_new),
         )
         .select_from(Transfer)

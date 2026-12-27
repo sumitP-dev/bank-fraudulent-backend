@@ -9,10 +9,14 @@ from sqlalchemy import create_engine, func, select
 
 from app.clients import get_engine
 from app.features.velocity import VelocityCounter, get_velocity_counter
-from app.models import Alert, AuditLog, Decision, Event, Transfer
+from app.models import Alert, AuditLog, Beneficiary, Decision, Event, Transfer
 from tests.api_helpers import NOW, Company
 
 pytestmark = pytest.mark.integration
+
+
+# Old enough not to be new, but not established, so every transfer counts towards the limit.
+RECENT = timedelta(days=10)
 
 
 def rules(response):
@@ -35,7 +39,7 @@ def test_clean_transfer_is_allowed_and_recorded(api):
     assert api.rows(select(Transfer.status).where(Transfer.id == transfer)) == [("ALLOWED",)]
     [(audit,)] = api.rows(select(AuditLog.details).where(AuditLog.target == transfer))
     assert audit["action"] == "ALLOW"
-    assert audit["features"]["velocity"] == {"transfers": 1, "new_beneficiaries": 0}
+    assert audit["features"]["velocity"] == {"transfers": 0, "new_beneficiaries": 0}
     assert not api.rows(select(Alert.id).join(Decision).where(Decision.transfer_id == transfer))
 
 
@@ -60,7 +64,7 @@ def test_failed_logins_lead_to_step_up(api):
 
 
 def test_same_key_returns_the_same_decision_and_is_not_counted_twice(api):
-    company = Company(api)
+    company = Company(api, payee_age=RECENT)
     body = company.request()
     with ThreadPoolExecutor(20) as pool:
         responses = list(pool.map(company.evaluate, [body] * 20))
@@ -84,7 +88,7 @@ def test_reusing_a_key_or_transfer_id_for_something_else_is_refused(api):
 
 
 def test_fifty_parallel_transfers_cannot_bypass_the_limit(api):
-    company = Company(api)
+    company = Company(api, payee_age=RECENT)
     # Slightly different times, sent newest first, which is the hardest order to count.
     bodies = [company.request(at=NOW - timedelta(milliseconds=n)) for n in range(50)]
     with ThreadPoolExecutor(50) as pool:
@@ -93,6 +97,52 @@ def test_fifty_parallel_transfers_cannot_bypass_the_limit(api):
     assert (actions.count("ALLOW"), actions.count("HOLD")) == (10, 40)
     held = [response for response in responses if response.json()["action"] == "HOLD"]
     assert all(rules(response) == ["R4_VELOCITY"] for response in held)
+
+
+def test_transfers_to_established_beneficiaries_do_not_count(api):
+    # A salary run. The accepted cost: an attacker paying only these is not caught by R4.
+    company = Company(api)
+    actions = [company.evaluate(company.request()).json()["action"] for _ in range(15)]
+    assert actions == ["ALLOW"] * 15
+
+
+def test_established_beneficiaries_do_not_hide_a_drain(api):
+    company = Company(api, payee_age=RECENT)
+    established = f"{company.payees[0]}_old"
+    api.add(
+        Beneficiary(
+            id=established,
+            account_id=company.account,
+            bank_code="BANK01",
+            account_ref="old",
+            added_at=NOW - timedelta(days=60),
+        )
+    )
+    actions = []
+    for _ in range(10):
+        actions.append(company.evaluate(company.request()).json()["action"])
+        mixed_in = company.request(beneficiary_id=established)
+        actions.append(company.evaluate(mixed_in).json()["action"])
+    assert actions == ["ALLOW"] * 20
+    assert rules(company.evaluate(company.request())) == ["R4_VELOCITY"]
+    # Once over the limit, everything from the account is held, whoever is paid.
+    assert rules(company.evaluate(company.request(beneficiary_id=established))) == ["R4_VELOCITY"]
+
+
+@pytest.mark.parametrize(
+    ("age", "last"),
+    [(timedelta(days=30), "ALLOW"), (timedelta(days=30, microseconds=-1), "HOLD")],
+)
+@pytest.mark.parametrize("redis_data", ["kept", "lost"])
+def test_a_beneficiary_is_established_after_thirty_days(api, age, last, redis_data):
+    company = Company(api, payee_age=age)
+    for _ in range(10):
+        assert company.evaluate(company.request()).json()["action"] == "ALLOW"
+    if redis_data == "lost":
+        redis = api.app.dependency_overrides[get_velocity_counter]()._record.registered_client
+        for key in redis.scan_iter(match=f"test-*{company.account}*"):
+            redis.delete(key)
+    assert company.evaluate(company.request()).json()["action"] == last
 
 
 def test_sixth_new_beneficiary_is_held_and_the_window_moves_on(api):
@@ -106,7 +156,7 @@ def test_sixth_new_beneficiary_is_held_and_the_window_moves_on(api):
 
 
 def test_losing_the_redis_data_does_not_reset_the_limit(api):
-    company = Company(api)
+    company = Company(api, payee_age=RECENT)
     for _ in range(10):
         assert company.evaluate(company.request()).json()["action"] == "ALLOW"
     counter = api.app.dependency_overrides[get_velocity_counter]()

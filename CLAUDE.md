@@ -39,3 +39,9 @@ alerts, resolving and metrics. `REPLAY_MODE=true` lets clients set `occurred_at`
 6. Store money as integer paise, never floats. Store times in UTC.
 7. Never commit secrets. Keep `.env` in `.gitignore` and maintain `.env.example`.
 8. Do not add services or libraries outside this plan without asking.
+
+## Differences from the plan
+
+- R4 does not count transfers to beneficiaries added at least 30 days ago towards the limit of 10. Counting them
+  held most salary runs. The limit of 5 new beneficiaries is unchanged. Known gap: many quick payments to
+  established beneficiaries no longer trigger R4.
