@@ -12,6 +12,8 @@ This repository's root is the plan's `backend/` folder, with `simulator/` and `m
 - `make down`: stop everything, keeping data
 - `make simulate SEED=42`: write synthetic traffic to `data/seed-42/`. Only evaluation code may read `labels/`
 - `make report SEED=42`: replay that traffic through the API and write `reports/seed-42/report.md`
+- `make report SEED=42 ARGS=--rules-only`: the same with the ML score switched off
+- `make train`: train both models, compare them with the rules, write `reports/ml/report.md` and `ml/artifacts/`
 - `make test`: unit tests, no services needed
 - `make test-integration`: tests against the running stack
 - `make test-latency`: p95 of the evaluate endpoint; run it on its own
@@ -28,6 +30,15 @@ alerts, resolving and metrics. `REPLAY_MODE=true` lets clients set `occurred_at`
 
 - `POSTGRES_USER` owns the database and is for migrations only.
 - `fraud_app` is what the API uses. A new table or a new kind of write needs a `GRANT` in its migration.
+
+## ML score
+
+- `app/scoring/model.json` is the live model, an Isolation Forest. A new one goes live only by copying it there from
+  `ml/artifacts/`, then rebuilding the API. Never use pickle files.
+- It can turn ALLOW into STEP_UP and nothing else. `ML_ENABLED=false` switches it off.
+- Changing `app/features/vector.py` or what a feature means requires `make train` and a new model file.
+- XGBoost is trained for the comparison only. It did not beat tuned rules and missed the unseen slow drain.
+- Never train or tune on `TEST_SEEDS`.
 
 ## Rules
 

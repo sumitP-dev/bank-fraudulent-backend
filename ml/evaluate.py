@@ -1,6 +1,7 @@
-"""python -m ml.evaluate --seed 42
+"""python -m ml.evaluate --seed 42 [--rules-only]
 
-Replays a simulated month through the API and writes reports/seed-42/report.md.
+Replays a simulated month through the API and writes reports/seed-42/report.md
+(or reports/seed-42-rules-only/report.md).
 """
 
 import argparse
@@ -23,9 +24,11 @@ CLIENTS = 6
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure detection on simulated traffic")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--rules-only", action="store_true", help="switch the ML score off")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    folder = args.out or ROOT / "reports" / f"seed-{args.seed}"
+    suffix = "-rules-only" if args.rules_only else ""
+    folder = args.out or ROOT / "reports" / f"seed-{args.seed}{suffix}"
 
     started = time.monotonic()
     world = generate(args.seed)
@@ -37,7 +40,7 @@ def main() -> None:
             connection.execute(
                 text(f"ALTER DATABASE {database.database} SET synchronous_commit = off")
             )
-        with running_api(database, API_WORKERS) as url:
+        with running_api(database, API_WORKERS, ml=not args.rules_only) as url:
             decisions = replay(url, owner, world, {a.id for a in world.accounts}, CLIENTS)
         owner.dispose()
     if len(decisions) != len(world.transfers):
@@ -46,7 +49,7 @@ def main() -> None:
     metrics = measure(join(world, decisions))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-    (folder / "report.md").write_text(render(metrics, args.seed), encoding="utf-8")
+    (folder / "report.md").write_text(render(metrics, args.seed, args.rules_only), encoding="utf-8")
     print(f"Wrote {folder / 'report.md'} in {time.monotonic() - started:.0f} s")
 
 

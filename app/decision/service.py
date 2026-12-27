@@ -16,6 +16,8 @@ from app.features.velocity import VelocityCounter, highest, saved_velocity
 from app.models import Account, Alert, AuditLog, Beneficiary, Decision, Transfer, User
 from app.models.enums import DecisionAction, TransferStatus
 from app.schemas.transfers import EvaluateRequest
+from app.scoring.forest import Forest
+from app.scoring.score import MlScore, score_transfer
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +46,11 @@ class IdempotencyConflict(Exception):
 
 
 def evaluate(
-    db: Session, counter: VelocityCounter, request: EvaluateRequest, now: datetime
+    db: Session,
+    counter: VelocityCounter,
+    model: Forest | None,
+    request: EvaluateRequest,
+    now: datetime,
 ) -> Decision:
     if saved := find_decision(db, request):
         return saved
@@ -72,8 +78,9 @@ def evaluate(
 
     transfer = db.get_one(Transfer, request.transfer_id)
     features = build_features(db, transfer, now, count_velocity(db, counter, transfer, now))
-    outcome = decide(features)
-    decision = save(db, transfer, features, outcome, now)
+    ml = score_transfer(model, features) if model else None
+    outcome = decide(features, ml)
+    decision = save(db, transfer, features, outcome, ml, now)
     db.commit()
     return decision
 
@@ -121,14 +128,20 @@ def count_velocity(
 
 
 def save(
-    db: Session, transfer: Transfer, features: TransferFeatures, outcome: Outcome, now: datetime
+    db: Session,
+    transfer: Transfer,
+    features: TransferFeatures,
+    outcome: Outcome,
+    ml: MlScore | None,
+    now: datetime,
 ) -> Decision:
     transfer.status = STATUS[outcome.action]
     decision = Decision(
         transfer_id=transfer.id,
         action=outcome.action,
         rule_score=outcome.rule_score,
-        ml_score=None,
+        ml_score=ml.score if ml else None,
+        model_version=ml.version if ml else None,
         reasons=[
             {"rule": r.rule, "detail": r.detail, "evidence_ids": list(r.evidence_ids)}
             for r in outcome.reasons
@@ -147,6 +160,8 @@ def save(
             details={
                 "action": outcome.action,
                 "rule_score": outcome.rule_score,
+                "ml_score": decision.ml_score,
+                "model_version": decision.model_version,
                 "rules": [reason.rule for reason in outcome.reasons],
                 "features": snapshot(features),
             },

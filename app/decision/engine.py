@@ -1,4 +1,4 @@
-"""Combine the rules into one action."""
+"""Combine the rules and the ML score into one action."""
 
 from dataclasses import dataclass
 
@@ -13,6 +13,7 @@ from app.rules import (
 )
 from app.rules import thresholds as t
 from app.rules.reason import Reason
+from app.scoring.score import MlScore
 
 RULES = (r1_new_device_payee, r2_maker_checker, r3_missing_auth, r4_velocity, r5_failed_auth)
 
@@ -29,11 +30,21 @@ def unavailable(what: str) -> Reason:
     return Reason("CHECK_UNAVAILABLE", f"{what} could not be checked", hold=True)
 
 
-def decide(features: TransferFeatures) -> Outcome:
+def decide(features: TransferFeatures, ml: MlScore | None = None) -> Outcome:
     reasons = [reason for rule in RULES if (reason := rule.check(features))]
     if features.velocity is None:
         reasons.append(unavailable("Transfer velocity"))
-    return combine(reasons)
+    outcome = combine(reasons)
+    return raise_action(outcome, ml) if ml and ml.unusual else outcome
+
+
+def raise_action(outcome: Outcome, ml: MlScore) -> Outcome:
+    """ML can turn ALLOW into STEP_UP. It can never lower an action, or hold money by itself."""
+    causes = ", ".join(cause.replace("_", " ") for cause in ml.causes)
+    detail = f"Unlike genuine transfers (score {ml.score:.2f}), mostly because of: {causes}"
+    action = DecisionAction.STEP_UP if outcome.action == DecisionAction.ALLOW else outcome.action
+    # The rule score stays as it is, so rules and ML can always be told apart.
+    return Outcome(action, outcome.rule_score, (*outcome.reasons, Reason("ML_UNUSUAL", detail)))
 
 
 def combine(reasons: list[Reason]) -> Outcome:

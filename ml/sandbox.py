@@ -47,7 +47,7 @@ def temporary_database() -> Iterator[URL]:
 
 
 @contextmanager
-def running_api(database: URL, workers: int = 1) -> Iterator[str]:
+def running_api(database: URL, workers: int = 1, ml: bool = True) -> Iterator[str]:
     """The real API image over HTTP in replay mode. Yields its base URL.
 
     It runs inside Docker, beside Postgres and Redis. From outside, every query would cross
@@ -60,6 +60,7 @@ def running_api(database: URL, workers: int = 1) -> Iterator[str]:
         "POSTGRES_DB": database.database,
         "APP_ENV": "development",
         "REPLAY_MODE": "true",
+        "ML_ENABLED": str(ml).lower(),
         # The same seed has the same account ids, so each run needs its own counters.
         "REDIS_KEY_PREFIX": f"sandbox-{uuid.uuid4().hex}",
         "WEB_CONCURRENCY": str(workers),  # read by uvicorn

@@ -14,6 +14,7 @@ from app.rules import (
     r5_failed_auth,
 )
 from app.rules.reason import Reason
+from app.scoring.score import MlScore
 
 DAY = timedelta(hours=24)
 MOMENT = timedelta(microseconds=1)
@@ -147,3 +148,32 @@ def test_missing_counters_hold_an_otherwise_clean_transfer():
 def test_account_type_as_plain_text_still_requires_approval():
     features = replace(CLEAN, account_type="corporate", approval_event_id=None)
     assert decide(features).action is DecisionAction.HOLD
+
+
+UNUSUAL = MlScore(score=0.75, version="v", unusual=True, causes=("beneficiary_age_hours",))
+
+
+def test_ml_turns_allow_into_step_up_with_a_reason():
+    outcome = decide(CLEAN, UNUSUAL)
+    assert (outcome.action, outcome.rule_score) == (DecisionAction.STEP_UP, 0)
+    [reason] = outcome.reasons
+    assert reason.rule == "ML_UNUSUAL"
+    assert "0.75" in reason.detail and "beneficiary age hours" in reason.detail
+
+
+@pytest.mark.parametrize(
+    "features",
+    [
+        replace(CLEAN, failed_auth_event_ids=FIVE_FAILURES),
+        RISKY,
+        replace(CLEAN, same_user=True),
+        replace(CLEAN, velocity=None),
+    ],
+)
+def test_ml_never_lowers_an_action_or_changes_the_rule_score(features):
+    usual = MlScore(score=0.0, version="v", unusual=False, causes=())
+    alone = decide(features)
+    assert decide(features, usual) == alone
+    with_ml = decide(features, UNUSUAL)
+    assert (with_ml.action, with_ml.rule_score) == (alone.action, alone.rule_score)
+    assert with_ml.reasons[:-1] == alone.reasons

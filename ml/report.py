@@ -8,11 +8,11 @@ ATTACKS = {
 }
 
 
-def render(metrics: dict, seed: int) -> str:
+def render(metrics: dict, seed: int, rules_only: bool = False) -> str:
     overall = metrics["overall"]
     attacks = {ATTACKS.get(name, name): value for name, value in metrics["attacks"].items()}
     parts = [
-        f"# Detection report: rules only, seed {seed}",
+        f"# Detection report: {'rules only' if rules_only else 'rules and ML'}, seed {seed}",
         f"{metrics['transfers']:,} simulated transfers over 30 days, sent through the API. "
         f"{overall['fraud']:,} of them are fraud.",
         "**These numbers come from synthetic data and do not predict results at a real bank.** "
@@ -71,7 +71,7 @@ def render(metrics: dict, seed: int) -> str:
                 for incident in a["incidents"]
             ],
         ),
-        "## What the rules miss",
+        "## What is still missed",
         misses(attacks),
         "## False alarms by kind of normal traffic",
         table(
@@ -87,7 +87,7 @@ def render(metrics: dict, seed: int) -> str:
                 for name, n in metrics["normal"].items()
             ],
         ),
-        "## What each rule contributed",
+        "## What each rule and the ML score contributed",
         table(
             ["Rule", "Fired on fraud", "Fired on normal traffic"],
             [[rule, r["fraud"], r["normal"]] for rule, r in metrics["rules"].items()],

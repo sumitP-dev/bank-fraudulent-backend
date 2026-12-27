@@ -14,6 +14,8 @@ from app.decision.engine import combine, unavailable
 from app.decision.service import IdempotencyConflict, InvalidTransfer, evaluate
 from app.features.velocity import VelocityCounter, get_velocity_counter
 from app.schemas.transfers import EvaluateRequest, EvaluateResponse, ReasonOut
+from app.scoring.forest import Forest
+from app.scoring.score import get_model
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_service)])
@@ -24,12 +26,13 @@ def evaluate_transfer(
     body: EvaluateRequest,
     engine: Annotated[Engine, Depends(get_engine)],
     counter: Annotated[VelocityCounter, Depends(get_velocity_counter)],
+    model: Annotated[Forest | None, Depends(get_model)],
     settings: CurrentSettings,
 ) -> EvaluateResponse:
     now = decision_time(body.occurred_at, settings)
     try:
         with Session(engine) as db:
-            decision = evaluate(db, counter, body, now)
+            decision = evaluate(db, counter, model, body, now)
             return EvaluateResponse(
                 transfer_id=decision.transfer_id,
                 action=decision.action,

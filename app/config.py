@@ -47,6 +47,9 @@ class Settings(DatabaseSettings):
     # Lets clients set the time of an event, for replaying simulated traffic only.
     replay_mode: bool = False
 
+    # False lets the rules decide alone, for example to compare or if the model misbehaves.
+    ml_enabled: bool = True
+
     @model_validator(mode="after")
     def check_safety(self) -> "Settings":
         if self.replay_mode and self.app_env == "production":

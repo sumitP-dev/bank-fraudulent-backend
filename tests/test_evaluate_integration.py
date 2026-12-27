@@ -28,11 +28,13 @@ def test_clean_transfer_is_allowed_and_recorded(api):
     body = company.request()
     response = company.evaluate(body)
     assert response.status_code == 200
+    score = response.json()["ml_score"]
+    assert 0 < score < 0.6
     assert response.json() == {
         "transfer_id": body["transfer_id"],
         "action": "ALLOW",
         "rule_score": 0,
-        "ml_score": None,
+        "ml_score": score,
         "reasons": [],
     }
     transfer = body["transfer_id"]
@@ -147,10 +149,10 @@ def test_a_beneficiary_is_established_after_thirty_days(api, age, last, redis_da
 
 def test_sixth_new_beneficiary_is_held_and_the_window_moves_on(api):
     company = Company(api, payees=6, payee_age=timedelta(hours=2))
-    actions = [
-        company.evaluate(company.request(payee=payee)).json()["action"] for payee in range(6)
-    ]
-    assert actions == ["ALLOW"] * 5 + ["HOLD"]
+    responses = [company.evaluate(company.request(payee=payee)) for payee in range(6)]
+    # The ML score may ask for verification earlier, but only R4 holds, and only the sixth.
+    assert ["R4_VELOCITY" in rules(r) for r in responses] == [False] * 5 + [True]
+    assert [r.json()["action"] == "HOLD" for r in responses] == [False] * 5 + [True]
     later = company.request(at=NOW + timedelta(minutes=10))
     assert company.evaluate(later).json()["action"] == "ALLOW"
 

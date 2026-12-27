@@ -23,7 +23,7 @@ simulate:          ## Write synthetic traffic to data/seed-$(SEED)
 	uv run python -m simulator --seed $(SEED)
 
 report:            ## Measure detection on simulated traffic; writes reports/seed-$(SEED)/
-	uv run --env-file .env python -m ml.evaluate --seed $(SEED)
+	uv run --env-file .env python -m ml.evaluate --seed $(SEED) $(ARGS)
 
 train:             ## Train the ML models and compare them with the rules; writes reports/ml/
 	uv run --env-file .env python -m ml.train
