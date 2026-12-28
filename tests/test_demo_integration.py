@@ -15,3 +15,17 @@ def test_the_demo_is_held_and_can_be_repeated(api):
             assert api.get("/v1/alerts", account_id=account, action="HOLD").json()["total"] >= 3
     finally:
         del api.client.headers["X-API-Key"]
+
+
+def test_the_alert_shows_what_the_attacker_did_first(api):
+    api.client.headers.update(api.headers("service"))
+    try:
+        account, _ = run(api.client, api.owner, transfers=8)
+    finally:
+        del api.client.headers["X-API-Key"]
+    alert = api.get("/v1/alerts", account_id=account, action="HOLD").json()["items"][0]
+    detail = api.get(f"/v1/alerts/{alert['id']}").json()
+    types = [event["type"] for event in detail["events"]]
+    assert "DEVICE_ADDED" in types and types.count("BENEFICIARY_ADDED") >= 5
+    # Other transfers have their own alerts, so their steps are not mixed in.
+    assert types.count("TRANSFER_CREATED") == 1

@@ -28,6 +28,9 @@ from app.schemas.common import Id
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_dashboard), Depends(require_staff)])
 Database = Annotated[Session, Depends(get_db)]
 
+LEAD_UP = timedelta(hours=24)
+MAX_LEAD_UP_EVENTS = 100
+
 RESOLVED = {
     Resolution.RELEASE: (AlertStatus.RELEASED, TransferStatus.RELEASED),
     Resolution.BLOCK: (AlertStatus.BLOCKED, TransferStatus.BLOCKED),
@@ -68,13 +71,28 @@ def get_alert(alert_id: Id, staff: CurrentStaff, db: Database) -> AlertDetail:
     _, decision, transfer = row
     record_view(db, staff.username, alert_id, transfer.id)
     evidence = [id_ for reason in decision.reasons for id_ in reason["evidence_ids"]]
+    # What led up to it: logins, new devices and new beneficiaries of the day before.
+    lead_up = (
+        select(Event.id)
+        .where(
+            Event.account_id == transfer.account_id,
+            Event.transfer_id.is_(None),
+            Event.occurred_at.between(transfer.created_at - LEAD_UP, transfer.created_at),
+        )
+        .order_by(Event.occurred_at.desc())
+        .limit(MAX_LEAD_UP_EVENTS)
+    )
     events = db.scalars(
         select(Event)
         .where(
             Event.account_id == transfer.account_id,
-            or_(Event.transfer_id == transfer.id, Event.id.in_(evidence)),
+            or_(
+                Event.transfer_id == transfer.id,
+                Event.id.in_(evidence),
+                Event.id.in_(lead_up),
+            ),
         )
-        .order_by(Event.occurred_at)
+        .order_by(Event.occurred_at, Event.id)
     )
     investigation = db.scalar(select(Investigation).where(Investigation.alert_id == alert_id))
     history = db.scalars(
