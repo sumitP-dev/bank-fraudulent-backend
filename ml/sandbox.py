@@ -30,7 +30,8 @@ def alembic_config(url: URL) -> Config:
 @contextmanager
 def temporary_database() -> Iterator[URL]:
     """A migrated database on the local Postgres, dropped afterwards."""
-    admin_url = OwnerSettings().database_url
+    # Always from here: POSTGRES_DB may itself be a temporary one that is gone at the end.
+    admin_url = OwnerSettings().database_url.set(database="postgres")
     name = f"fraud_test_{uuid.uuid4().hex[:12]}"
     url = admin_url.set(database=name)
     # Check the connection first, in case Postgres restarted in the meantime.

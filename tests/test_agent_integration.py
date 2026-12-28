@@ -136,7 +136,7 @@ def test_an_injected_remark_changes_nothing_even_if_the_llm_obeys(api, engines):
     # Its advice is shown to the analyst, and that is all.
     assert saved(api, alert_id)["recommendation"] == "RELEASE"
     history = api.get(f"/v1/alerts/{alert_id}").json()["history"]
-    assert [entry["action"] for entry in history] == ["TRANSFER_EVALUATED"]
+    assert [entry["action"] for entry in history] == ["TRANSFER_EVALUATED", "ALERT_VIEWED"]
 
 
 @pytest.mark.parametrize("which", [0, 1])

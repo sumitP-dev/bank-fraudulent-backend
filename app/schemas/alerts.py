@@ -9,6 +9,7 @@ from app.models.enums import (
     DecisionAction,
     EventType,
     InvestigationStatus,
+    Severity,
     TransferStatus,
 )
 from app.schemas.common import RequestModel, text
@@ -17,6 +18,7 @@ from app.schemas.common import RequestModel, text
 class AlertSummary(BaseModel):
     id: str
     status: AlertStatus
+    severity: Severity
     created_at: datetime
     closed_at: datetime | None
     transfer_id: str

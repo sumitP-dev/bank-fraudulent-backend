@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
@@ -7,9 +7,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.api.security import COOKIE
 from app.config import get_settings
-from app.models import Account, Beneficiary, Device, User
+from app.models import Account, Beneficiary, Device, Staff, User
+from app.staff import hash_password
 
+PASSWORD = "correct horse battery"  # noqa: S105
+DASHBOARD = {"Origin": "http://127.0.0.1:5173"}
 NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 
 
@@ -19,17 +23,30 @@ class Api:
     client: TestClient
     owner: Engine
 
+    sessions: dict[str, dict] = field(default_factory=dict)
+
+    def headers(self, who):
+        """The bank system, or a staff member who is created and logged in when first needed."""
+        if who == "service":
+            return {"X-API-Key": get_settings().service_api_key.get_secret_value()}
+        if who not in self.sessions:
+            self.add(Staff(username=who, role=who, password_hash=hash_password(PASSWORD)))
+            self.sessions[who] = self.log_in(who)
+        return self.sessions[who]
+
+    def log_in(self, username, password=PASSWORD):
+        body = {"username": username, "password": password}
+        response = self.client.post("/v1/session", json=body, headers=DASHBOARD)
+        assert response.status_code == 200, response.text
+        token = response.cookies[COOKIE]
+        self.client.cookies.clear()  # every request says itself who sends it
+        return {**DASHBOARD, "Cookie": f"{COOKIE}={token}"}
+
     def post(self, path, body, key="service"):
-        settings = get_settings()
-        secret = settings.service_api_key if key == "service" else settings.analyst_api_key
-        headers = {"X-API-Key": secret.get_secret_value()}
-        return self.client.post(path, json=body, headers=headers)
+        return self.client.post(path, json=body, headers=self.headers(key))
 
     def get(self, path, key="analyst", **params):
-        settings = get_settings()
-        secret = settings.service_api_key if key == "service" else settings.analyst_api_key
-        headers = {"X-API-Key": secret.get_secret_value()}
-        return self.client.get(path, params=params, headers=headers)
+        return self.client.get(path, params=params, headers=self.headers(key))
 
     def rows(self, statement):
         with self.owner.connect() as connection:

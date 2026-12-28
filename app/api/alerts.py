@@ -1,14 +1,14 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import Row, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.api.security import require_analyst
+from app.api.security import CurrentStaff, require_dashboard, require_staff
 from app.clients import get_db
 from app.models import Alert, AuditLog, Decision, Event, Investigation, Transfer
-from app.models.enums import AlertStatus, DecisionAction, TransferStatus
+from app.models.enums import AlertStatus, DecisionAction, Severity, TransferStatus
 from app.schemas.alerts import (
     AlertDetail,
     AlertPage,
@@ -25,7 +25,7 @@ from app.schemas.alerts import (
 )
 from app.schemas.common import Id
 
-router = APIRouter(prefix="/v1", dependencies=[Depends(require_analyst)])
+router = APIRouter(prefix="/v1", dependencies=[Depends(require_dashboard), Depends(require_staff)])
 Database = Annotated[Session, Depends(get_db)]
 
 RESOLVED = {
@@ -61,11 +61,12 @@ def list_alerts(
 
 
 @router.get("/alerts/{alert_id}")
-def get_alert(alert_id: Id, db: Database) -> AlertDetail:
+def get_alert(alert_id: Id, staff: CurrentStaff, db: Database) -> AlertDetail:
     row = db.execute(FULL_ALERT.where(Alert.id == alert_id)).one_or_none()
     if row is None:
         raise not_found()
     _, decision, transfer = row
+    record_view(db, staff.username, alert_id, transfer.id)
     evidence = [id_ for reason in decision.reasons for id_ in reason["evidence_ids"]]
     events = db.scalars(
         select(Event)
@@ -79,7 +80,7 @@ def get_alert(alert_id: Id, db: Database) -> AlertDetail:
     history = db.scalars(
         select(AuditLog).where(AuditLog.target == transfer.id).order_by(AuditLog.created_at)
     )
-    return AlertDetail(
+    detail = AlertDetail(
         **summary(row),
         reasons=[EvidenceReason(**reason) for reason in decision.reasons],
         transfer=TransferOut.model_validate(transfer, from_attributes=True),
@@ -99,10 +100,34 @@ def get_alert(alert_id: Id, db: Database) -> AlertDetail:
         else None,
         history=[AuditEntry.model_validate(entry, from_attributes=True) for entry in history],
     )
+    db.commit()
+    return detail
+
+
+def record_view(db: Session, actor: str, alert_id: str, transfer_id: str) -> None:
+    """Who looked at a customer's data. Reloading the page within ten minutes is one view."""
+    seen = select(AuditLog.id).where(
+        AuditLog.target == transfer_id,
+        AuditLog.actor == actor,
+        AuditLog.action == "ALERT_VIEWED",
+        AuditLog.created_at > func.now() - timedelta(minutes=10),
+    )
+    if db.scalar(seen.limit(1)) is None:
+        db.add(
+            AuditLog(
+                actor=actor,
+                action="ALERT_VIEWED",
+                target=transfer_id,
+                details={"alert_id": alert_id},
+            )
+        )
+        db.flush()
 
 
 @router.post("/alerts/{alert_id}/resolve")
-def resolve_alert(alert_id: Id, body: ResolveRequest, db: Database) -> ResolveResponse:
+def resolve_alert(
+    alert_id: Id, body: ResolveRequest, staff: CurrentStaff, db: Database
+) -> ResolveResponse:
     # The lock makes two analysts take turns, so only the first one resolves it.
     alert = db.scalar(select(Alert).where(Alert.id == alert_id).with_for_update())
     if alert is None:
@@ -115,8 +140,7 @@ def resolve_alert(alert_id: Id, body: ResolveRequest, db: Database) -> ResolveRe
     alert.closed_at = datetime.now(UTC)
     db.add(
         AuditLog(
-            # The shared analyst key names a role. Phase 6 logins will name the person.
-            actor="analyst",
+            actor=staff.username,
             action=f"ALERT_{alert.status}",
             target=transfer.id,
             details={"alert_id": alert.id, "note": body.note},
@@ -159,6 +183,7 @@ def summary(row: Row) -> dict:
     return {
         "id": alert.id,
         "status": alert.status,
+        "severity": severity(decision),
         "created_at": alert.created_at,
         "closed_at": alert.closed_at,
         "transfer_id": transfer.id,
@@ -169,6 +194,13 @@ def summary(row: Row) -> dict:
         "ml_score": decision.ml_score,
         "rules": [reason["rule"] for reason in decision.reasons],
     }
+
+
+def severity(decision: Decision) -> Severity:
+    """HIGH: held. MEDIUM: a rule asked for verification. LOW: only the ML score did."""
+    if decision.action == DecisionAction.HOLD:
+        return Severity.HIGH
+    return Severity.MEDIUM if decision.rule_score else Severity.LOW
 
 
 def not_found() -> HTTPException:

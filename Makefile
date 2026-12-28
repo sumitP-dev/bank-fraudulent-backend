@@ -1,4 +1,4 @@
-.PHONY: env up migrate agent down logs simulate report train test test-integration test-latency lint format
+.PHONY: env up migrate staff agent down logs demo simulate report train test test-integration test-latency lint format
 
 env:               ## Create .env with random passwords, or add missing settings
 	@python3 scripts/create_env.py
@@ -12,6 +12,10 @@ migrate:           ## Bring the local database to the latest schema
 	uv run alembic upgrade head
 	uv run python -m scripts.set_db_passwords
 
+ROLE ?= analyst
+staff:             ## Add someone who can log in: make staff NAME=asha ROLE=admin
+	@uv run python -m scripts.add_staff $(NAME) $(ROLE)
+
 agent:             ## Start the AI investigator; needs ANTHROPIC_API_KEY in .env
 	docker compose up -d --build agent
 	docker compose logs --tail 5 agent
@@ -21,6 +25,9 @@ down:              ## Stop everything; data is kept
 
 logs:
 	docker compose logs -f api
+
+demo:              ## Run scenario B against the running API, to look at in the dashboard
+	@uv run --env-file .env python -m ml.demo
 
 SEED ?= 42
 simulate:          ## Write synthetic traffic to data/seed-$(SEED)

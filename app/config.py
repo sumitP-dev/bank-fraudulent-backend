@@ -43,9 +43,13 @@ class Settings(DatabaseSettings):
     # Lets measurements run beside the normal counters without mixing with them.
     redis_key_prefix: str = "velocity"
 
-    # Bank systems send events and transfers. Analysts read alerts and resolve them.
+    # For bank systems, which send events and transfers. Staff log in instead.
     service_api_key: SecretStr = Field(min_length=32)
-    analyst_api_key: SecretStr = Field(min_length=32)
+
+    # The only website whose pages may use the staff endpoints.
+    dashboard_origin: str = Field(
+        default="http://127.0.0.1:5173", pattern=r"^https?://[A-Za-z0-9.-]+(:[0-9]+)?$"
+    )
 
     # Lets clients set the time of an event, for replaying simulated traffic only.
     replay_mode: bool = False
@@ -57,8 +61,6 @@ class Settings(DatabaseSettings):
     def check_safety(self) -> "Settings":
         if self.replay_mode and self.app_env == "production":
             raise ValueError("REPLAY_MODE is not allowed in production")
-        if self.service_api_key == self.analyst_api_key:
-            raise ValueError("SERVICE_API_KEY and ANALYST_API_KEY must be different")
         return self
 
     @property

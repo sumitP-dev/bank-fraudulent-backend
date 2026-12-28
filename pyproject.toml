@@ -33,6 +33,8 @@ override-dependencies = ["nvidia-nccl-cu13; sys_platform == 'never'"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Longer tracebacks print function arguments, which can include passwords.
+addopts = "--tb=short"
 pythonpath = ["."]
 markers = [
     "integration: needs the Docker Compose services running",

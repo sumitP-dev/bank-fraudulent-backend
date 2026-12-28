@@ -12,7 +12,7 @@ from app.features.velocity import VelocityCounter, get_velocity_counter
 from app.main import create_app
 from ml.sandbox import temporary_database
 from simulator.dataset import generate
-from tests.api_helpers import Api
+from tests.api_helpers import DASHBOARD, Api
 
 TEST_ENV = {
     "APP_ENV": "production",
@@ -22,7 +22,6 @@ TEST_ENV = {
     "REDIS_HOST": "redis.invalid",
     "REDIS_PASSWORD": "test-redis-password",
     "SERVICE_API_KEY": "test-service-key-" + "s" * 32,
-    "ANALYST_API_KEY": "test-analyst-key-" + "a" * 32,
     "REPLAY_MODE": "false",
 }
 
@@ -50,6 +49,8 @@ def api():
         env.setenv("POSTGRES_DB", url.database)
         env.setenv("APP_ENV", "development")
         env.setenv("REPLAY_MODE", "true")
+        env.setenv("DASHBOARD_ORIGIN", DASHBOARD["Origin"])
+        env.setenv("REDIS_KEY_PREFIX", f"test-{uuid.uuid4().hex}")
         get_settings.cache_clear()
         get_engine.cache_clear()
         app = create_app()

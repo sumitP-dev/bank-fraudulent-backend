@@ -12,6 +12,13 @@ class UserRole(StrEnum):
     OWNER = "owner"
 
 
+class StaffRole(StrEnum):
+    """People who work with the dashboard. An admin can do everything an analyst can."""
+
+    ANALYST = "analyst"
+    ADMIN = "admin"
+
+
 class EventType(StrEnum):
     LOGIN_OK = "LOGIN_OK"
     LOGIN_FAILED = "LOGIN_FAILED"
@@ -43,6 +50,12 @@ class AlertStatus(StrEnum):
     OPEN = "OPEN"
     RELEASED = "RELEASED"
     BLOCKED = "BLOCKED"
+
+
+class Severity(StrEnum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
 
 
 class InvestigationStatus(StrEnum):

@@ -12,6 +12,8 @@ FORBIDDEN_FOR_BOTH = [
     "UPDATE decisions SET action = 'ALLOW'",
     "INSERT INTO audit_log (id, actor, action, target, details) VALUES ('a','x','x','x','{}')",
     "SELECT * FROM audit_log",
+    "SELECT * FROM staff",
+    "SELECT * FROM staff_sessions",
     "DELETE FROM alerts",
     "DELETE FROM investigations",
     "TRUNCATE investigations",

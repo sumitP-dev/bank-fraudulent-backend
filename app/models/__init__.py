@@ -8,6 +8,8 @@ from app.models.tables import (
     Device,
     Event,
     Investigation,
+    Staff,
+    StaffSession,
     Transfer,
     User,
 )
@@ -22,6 +24,8 @@ __all__ = [
     "Device",
     "Event",
     "Investigation",
+    "Staff",
+    "StaffSession",
     "Transfer",
     "User",
 ]

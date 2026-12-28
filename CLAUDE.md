@@ -21,10 +21,15 @@ This repository's root is the plan's `backend/` folder, with `simulator/` and `m
 
 Local ports, all on 127.0.0.1: API 8000, Postgres 5434, Redis 6380.
 
-## API keys
+## Access
 
-Send `X-API-Key`. `SERVICE_API_KEY` is for `/v1/events` and `/v1/transfers/evaluate`; `ANALYST_API_KEY` is for
-alerts, resolving and metrics. `REPLAY_MODE=true` lets clients set `occurred_at` and is for simulated data only.
+- Bank systems send `X-API-Key: SERVICE_API_KEY` to `/v1/events` and `/v1/transfers/evaluate`, and can do nothing else.
+- Staff log in at `/v1/session` and get a cookie. `make staff NAME=asha ROLE=admin` adds the first person.
+- Roles are checked on the server for every request: `CurrentStaff` for analysts and admins, `CurrentAdmin` for admins.
+- Changes need the `Origin` in `DASHBOARD_ORIGIN`, so other websites cannot use someone's login.
+- Every staff action writes an audit entry with the person's username.
+- `REPLAY_MODE=true` lets clients set `occurred_at` and is for simulated data only.
+- `make demo` runs scenario B against the running API.
 
 ## AI investigator
 

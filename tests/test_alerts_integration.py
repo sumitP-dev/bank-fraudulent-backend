@@ -47,7 +47,11 @@ def test_detail_explains_the_decision(api):
     assert detail["transfer"]["status"] == "HELD"
     assert [event["type"] for event in detail["events"]] == ["OTP_VERIFIED"]
     assert detail["investigation"] is None
-    assert [entry["action"] for entry in detail["history"]] == ["TRANSFER_EVALUATED"]
+    assert [entry["action"] for entry in detail["history"]] == [
+        "TRANSFER_EVALUATED",
+        "ALERT_VIEWED",
+    ]
+    assert detail["severity"] == alert["severity"] == "HIGH"
     assert api.get("/v1/alerts/alt_unknown").status_code == 404
 
 

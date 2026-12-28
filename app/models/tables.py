@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Float,
     ForeignKey,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
     text,
+    true,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -25,6 +27,7 @@ from app.models.enums import (
     DecisionAction,
     EventType,
     InvestigationStatus,
+    StaffRole,
     TransferStatus,
     UserRole,
 )
@@ -184,3 +187,26 @@ class AuditLog(Base):
     target: Mapped[str] = mapped_column(String(64))
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = created_column()
+
+
+class Staff(Base):
+    """Someone who logs in to the dashboard. Not to be confused with User, a bank customer."""
+
+    __tablename__ = "staff"
+
+    id: Mapped[str] = id_column("stf")
+    username: Mapped[str] = mapped_column(String(32), unique=True)
+    role: Mapped[StaffRole] = mapped_column(text_enum(StaffRole, "role"))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_at: Mapped[datetime] = created_column()
+
+
+class StaffSession(Base):
+    __tablename__ = "staff_sessions"
+
+    # SHA-256 of the token in the cookie. The token itself is never saved.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    staff_id: Mapped[str] = mapped_column(ForeignKey("staff.id"), index=True)
+    created_at: Mapped[datetime] = created_column()
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
