@@ -76,8 +76,12 @@ class AgentSettings(DatabaseSettings):
     agent_read_db_password: SecretStr
     agent_write_db_password: SecretStr
 
-    # Without both, the investigator refuses to start and alerts simply wait for a person.
+    # "claude" needs a key, costs money and sends masked data to Anthropic.
+    # "ollama" is free and runs on this computer, but writes weaker reports.
+    llm_provider: Literal["claude", "ollama"] = "claude"
     anthropic_api_key: SecretStr = SecretStr("")
+    ollama_url: str = Field(default="http://127.0.0.1:11434", pattern=r"^https?://")
+    # Without a model, the investigator refuses to start and alerts simply wait for a person.
     llm_model: str = Field(default="", max_length=64)
     # Each investigation costs money, and one attack can raise a hundred alerts.
     agent_daily_limit: int = Field(default=50, ge=1)

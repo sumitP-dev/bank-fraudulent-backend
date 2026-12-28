@@ -3,6 +3,7 @@
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,7 +12,7 @@ from app.agent.investigator import MAX_CALLS, investigate
 from app.agent.llm import LlmError, Reply, ToolCall
 from app.agent.masking import Masker, UnknownAlias, safe_remarks
 from app.agent.report import InvalidReport, accept
-from app.agent.tools import ToolError
+from app.agent.tools import ToolError, same_device
 from ml.sandbox import ROOT
 from tests.fake_llm import FakeLlm, call, report
 
@@ -149,3 +150,17 @@ def test_the_api_never_loads_the_investigator():
     for path in (ROOT / "app").rglob("*.py"):
         if "agent" not in path.parts:
             assert not imports.search(path.read_text()), path
+
+
+@pytest.mark.parametrize(
+    ("created", "approved", "expected"),
+    [("1", "1", True), ("1", "2", False), ("1", None, None), (None, None, None)],
+)
+def test_a_shared_device_is_stated_and_never_guessed(created, approved, expected):
+    steps = [
+        SimpleNamespace(type="TRANSFER_CREATED", fingerprint=created),
+        SimpleNamespace(type="OTP_VERIFIED", fingerprint="2"),
+        SimpleNamespace(type="TRANSFER_APPROVED", fingerprint=approved),
+    ]
+    assert same_device(steps) is expected
+    assert same_device(steps[:2]) is None

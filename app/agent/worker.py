@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.investigator import investigate
 from app.agent.llm import Llm, LlmError
+from app.agent.ollama import Ollama
 from app.agent.report import Report
 from app.config import AgentSettings
 from app.models import Alert, Investigation
@@ -174,17 +175,27 @@ def work_once(llm: Llm, reader: Engine, writer: Engine, daily_limit: int) -> boo
     return True
 
 
+def make_llm(settings: AgentSettings) -> Llm:
+    if not settings.llm_model:
+        raise SystemExit("Set LLM_MODEL in .env first")
+    if settings.llm_provider == "ollama":
+        return Ollama(settings.ollama_url, settings.llm_model)
+    key = settings.anthropic_api_key.get_secret_value()
+    if not key:
+        raise SystemExit("Set ANTHROPIC_API_KEY in .env first, or LLM_PROVIDER=ollama")
+    from app.agent.claude import Claude
+
+    return Claude(key, settings.llm_model)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     settings = AgentSettings()
-    key = settings.anthropic_api_key.get_secret_value()
-    if not key or not settings.llm_model:
-        raise SystemExit("Set ANTHROPIC_API_KEY and LLM_MODEL in .env first")
-    from app.agent.claude import Claude
-
-    llm = Claude(key, settings.llm_model)
+    llm = make_llm(settings)
     reader, writer = reader_engine(settings), make_engine(settings.write_url)
-    logger.info("Watching for alerts, at most %d a day", settings.agent_daily_limit)
+    logger.info(
+        "Watching for alerts, at most %d a day, with %s", settings.agent_daily_limit, llm.model
+    )
     while True:
         try:
             busy = work_once(llm, reader, writer, settings.agent_daily_limit)

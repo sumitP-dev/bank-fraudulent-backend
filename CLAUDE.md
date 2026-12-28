@@ -33,12 +33,15 @@ Local ports, all on 127.0.0.1: API 8000, Postgres 5434, Redis 6380.
 
 ## AI investigator
 
-- `make agent` starts it as its own container. It needs `ANTHROPIC_API_KEY` and `LLM_MODEL` in `.env`, and sends masked
-  case data to the LLM. Without it, alerts simply wait for a person.
+- `make agent` starts it as its own container, with the LLM chosen by `LLM_PROVIDER` in `.env`. Without it, alerts
+  simply wait for a person.
+  - `ollama`: free, runs on this computer. Start it with `brew services run ollama`. `LLM_MODEL=qwen3:8b`.
+  - `claude`: needs `ANTHROPIC_API_KEY`, costs money and sends masked case data to Anthropic.
+- Small local models get comparisons wrong, so a tool should state such a fact instead of leaving it to the model.
 - It only writes reports. Never give it another tool, another database grant, or the API's password.
 - Nothing reaches the LLM unmasked: ids go through `Masker.alias`, remarks through `safe_remarks`.
 - Tests use `tests/fake_llm.py`. No test may need a key or call a real LLM.
-- Another provider: write a class like `app/agent/claude.py`; nothing else changes.
+- Another provider: write a class like `app/agent/ollama.py` and add it to `make_llm`.
 
 ## Database users
 

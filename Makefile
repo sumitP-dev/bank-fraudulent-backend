@@ -16,7 +16,7 @@ ROLE ?= analyst
 staff:             ## Add someone who can log in: make staff NAME=asha ROLE=admin
 	@uv run python -m scripts.add_staff $(NAME) $(ROLE)
 
-agent:             ## Start the AI investigator; needs ANTHROPIC_API_KEY in .env
+agent:             ## Start the AI investigator; set LLM_PROVIDER in .env
 	docker compose up -d --build agent
 	docker compose logs --tail 5 agent
 

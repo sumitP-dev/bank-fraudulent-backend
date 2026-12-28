@@ -137,8 +137,10 @@ class CaseTools:
                 "checker": m.alias("user", transfer.checker_id),
                 "customer_remarks": safe_remarks(transfer.remarks),
             },
-            "beneficiary": self._beneficiary(db, transfer.beneficiary_id),
+            "beneficiary": self._beneficiary(db, transfer),
             "authorisation_steps": [self._event(event) for event in steps],
+            # Stated outright: small models get this wrong when they must compare the steps.
+            "maker_and_checker_used_the_same_physical_device": same_device(steps),
         }
 
     def get_account_history(self, db: Session) -> dict:
@@ -312,16 +314,17 @@ class CaseTools:
             "status": row.status,
         }
 
-    def _beneficiary(self, db: Session, beneficiary_id: str) -> dict:
+    def _beneficiary(self, db: Session, transfer) -> dict:
         row = db.execute(
             select(Beneficiary.bank_code, Beneficiary.added_at).where(
-                Beneficiary.id == beneficiary_id
+                Beneficiary.id == transfer.beneficiary_id
             )
         ).one()
         return {
-            "beneficiary": self._m.alias("beneficiary", beneficiary_id, row.added_at),
+            "beneficiary": self._m.alias("beneficiary", transfer.beneficiary_id, row.added_at),
             "bank": self._m.alias("bank", row.bank_code),
             "added_at": iso(row.added_at),
+            "age_hours_at_transfer": hours(transfer.created_at - row.added_at),
         }
 
     def _event(self, row) -> dict:
@@ -358,10 +361,20 @@ def events_of(account_id: str):
             Event.device_id,
             Event.ip,
             Device.first_seen_at,
+            Device.fingerprint,
         )
         .outerjoin(Device, Event.device_id == Device.id)
         .where(Event.account_id == account_id)
     )
+
+
+def same_device(steps) -> bool | None:
+    """None if one of the two steps is missing or has no known device."""
+    created = {s.fingerprint for s in steps if s.type == EventType.TRANSFER_CREATED}
+    approved = {s.fingerprint for s in steps if s.type == EventType.TRANSFER_APPROVED}
+    if None in created | approved or not created or not approved:
+        return None
+    return bool(created & approved)
 
 
 def rupees(paise: int) -> str:

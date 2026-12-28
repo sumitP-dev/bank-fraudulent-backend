@@ -98,6 +98,8 @@ def test_all_four_tools_give_facts_without_any_real_identity(api, engines):
     assert alert["transfer"]["customer_remarks"] == "salary for [hidden]"
     assert alert["transfer"]["amount_rupees"] == "100.00"
     assert [e["type"] for e in alert["authorisation_steps"]] == ["TRANSFER_CREATED", "OTP_VERIFIED"]
+    assert alert["beneficiary"]["age_hours_at_transfer"] == 3
+    assert alert["maker_and_checker_used_the_same_physical_device"] is None  # nobody approved
     assert history["event_counts"]["LOGIN_FAILED"] == 2
     assert history["transfers_per_day"][0]["transfers"] == 2
     assert device["age_hours_at_transfer"] == 2400

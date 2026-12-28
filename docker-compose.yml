@@ -83,7 +83,10 @@ services:
       POSTGRES_PORT: "5432"
       AGENT_READ_DB_PASSWORD: ${AGENT_READ_DB_PASSWORD:?run make env}
       AGENT_WRITE_DB_PASSWORD: ${AGENT_WRITE_DB_PASSWORD:?run make env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-claude}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Ollama runs outside Docker, because only there it can use the Mac's graphics chip.
+      OLLAMA_URL: http://host.docker.internal:11434
       LLM_MODEL: ${LLM_MODEL:-}
       AGENT_DAILY_LIMIT: ${AGENT_DAILY_LIMIT:-50}
     depends_on:
