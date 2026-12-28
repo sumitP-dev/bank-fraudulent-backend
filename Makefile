@@ -10,7 +10,7 @@ up: env            ## Start Postgres, Redis and the API, with migrations applied
 
 migrate:           ## Bring the local database to the latest schema
 	uv run alembic upgrade head
-	uv run python -m scripts.set_app_password
+	uv run python -m scripts.set_db_passwords
 
 down:              ## Stop everything; data is kept
 	docker compose down

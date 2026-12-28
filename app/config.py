@@ -7,6 +7,9 @@ from sqlalchemy import URL
 
 # Created by migration 0003, which also limits what it may do.
 APP_DB_USER = "fraud_app"
+# Created by migration 0004 for the AI investigator.
+AGENT_READ_USER = "fraud_agent_read"
+AGENT_WRITE_USER = "fraud_agent_write"
 
 
 class DatabaseSettings(BaseSettings):
@@ -61,6 +64,29 @@ class Settings(DatabaseSettings):
     @property
     def database_url(self) -> URL:
         return self.url_for(APP_DB_USER, self.app_db_password)
+
+
+class AgentSettings(DatabaseSettings):
+    """What the AI investigator needs. The API never receives these, and the other way round."""
+
+    # The tools use a user that can only read. Reports are saved by another one that can
+    # write reports and nothing else.
+    agent_read_db_password: SecretStr
+    agent_write_db_password: SecretStr
+
+    # Without both, the investigator refuses to start and alerts simply wait for a person.
+    anthropic_api_key: SecretStr = SecretStr("")
+    llm_model: str = Field(default="", max_length=64)
+    # Each investigation costs money, and one attack can raise a hundred alerts.
+    agent_daily_limit: int = Field(default=50, ge=1)
+
+    @property
+    def read_url(self) -> URL:
+        return self.url_for(AGENT_READ_USER, self.agent_read_db_password)
+
+    @property
+    def write_url(self) -> URL:
+        return self.url_for(AGENT_WRITE_USER, self.agent_write_db_password)
 
 
 class OwnerSettings(DatabaseSettings):

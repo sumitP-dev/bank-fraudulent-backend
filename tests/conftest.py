@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.clients import get_engine, get_redis
-from app.config import APP_DB_USER, get_settings
+from app.config import APP_DB_USER, AgentSettings, get_settings
 from app.features.velocity import VelocityCounter, get_velocity_counter
 from app.main import create_app
 from ml.sandbox import temporary_database
@@ -79,6 +79,18 @@ def app_db(database_url):
     """Like db, but as the restricted user the API logs in with."""
     password = get_settings().app_db_password.get_secret_value()
     engine = create_engine(database_url.set(username=APP_DB_USER, password=password))
+    with Session(engine) as session:
+        yield session
+        session.rollback()
+    engine.dispose()
+
+
+@pytest.fixture(params=["read", "write"])
+def agent_db(database_url, request):
+    """As each of the two database users of the AI investigator."""
+    settings = AgentSettings()
+    url = settings.read_url if request.param == "read" else settings.write_url
+    engine = create_engine(url.set(database=database_url.database))
     with Session(engine) as session:
         yield session
         session.rollback()

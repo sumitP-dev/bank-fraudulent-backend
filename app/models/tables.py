@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -153,14 +154,22 @@ class Investigation(Base):
     __tablename__ = "investigations"
 
     id: Mapped[str] = id_column("inv")
-    alert_id: Mapped[str] = mapped_column(ForeignKey("alerts.id"), index=True)
+    alert_id: Mapped[str] = mapped_column(ForeignKey("alerts.id"), unique=True)
     status: Mapped[InvestigationStatus] = mapped_column(
         text_enum(InvestigationStatus, "status"), default=InvestigationStatus.PENDING
     )
     summary: Mapped[str | None] = mapped_column(Text)
     evidence_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
     recommendation: Mapped[str | None] = mapped_column(Text)
+    timeline: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'")
+    )
+    model: Mapped[str | None] = mapped_column(String(64))
+    # Why it failed, as a short code without customer data.
+    failure: Mapped[str | None] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
     created_at: Mapped[datetime] = created_column()
+    started_at: Mapped[datetime] = created_column()
 
 
 class AuditLog(Base):
