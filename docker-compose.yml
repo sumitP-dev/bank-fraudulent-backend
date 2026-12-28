@@ -33,7 +33,9 @@ services:
       retries: 20
 
   api:
-    build: .
+    build:
+      context: .
+      target: api
     environment:
       APP_ENV: ${APP_ENV:-production}
       # Only the restricted user. The owner password stays out of this container.
@@ -67,6 +69,29 @@ services:
       interval: 5s
       timeout: 6s
       retries: 10
+
+  # The AI investigator. Started only by "make agent", because it sends masked case data to the LLM.
+  # It has no password for the API's database user, and the API has no LLM key.
+  agent:
+    build:
+      context: .
+      target: agent
+    profiles: [agent]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?run make env}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      AGENT_READ_DB_PASSWORD: ${AGENT_READ_DB_PASSWORD:?run make env}
+      AGENT_WRITE_DB_PASSWORD: ${AGENT_WRITE_DB_PASSWORD:?run make env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      AGENT_DAILY_LIMIT: ${AGENT_DAILY_LIMIT:-50}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   postgres-data:

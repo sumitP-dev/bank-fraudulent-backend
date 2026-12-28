@@ -22,9 +22,12 @@ dev = [
     "scikit-learn>=1.10.0",
     "xgboost>=3.5.0",
 ]
+# Only for the investigator, so it stays out of the API image.
+agent = ["anthropic>=2.25"]
 
 [tool.uv]
 package = false
+default-groups = ["dev", "agent"]
 # XGBoost's GPU library, about 300 MB. We only use the CPU.
 override-dependencies = ["nvidia-nccl-cu13; sys_platform == 'never'"]
 

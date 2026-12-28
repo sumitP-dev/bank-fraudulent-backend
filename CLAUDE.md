@@ -26,9 +26,19 @@ Local ports, all on 127.0.0.1: API 8000, Postgres 5434, Redis 6380.
 Send `X-API-Key`. `SERVICE_API_KEY` is for `/v1/events` and `/v1/transfers/evaluate`; `ANALYST_API_KEY` is for
 alerts, resolving and metrics. `REPLAY_MODE=true` lets clients set `occurred_at` and is for simulated data only.
 
+## AI investigator
+
+- `make agent` starts it as its own container. It needs `ANTHROPIC_API_KEY` and `LLM_MODEL` in `.env`, and sends masked
+  case data to the LLM. Without it, alerts simply wait for a person.
+- It only writes reports. Never give it another tool, another database grant, or the API's password.
+- Nothing reaches the LLM unmasked: ids go through `Masker.alias`, remarks through `safe_remarks`.
+- Tests use `tests/fake_llm.py`. No test may need a key or call a real LLM.
+- Another provider: write a class like `app/agent/claude.py`; nothing else changes.
+
 ## Database users
 
 - `POSTGRES_USER` owns the database and is for migrations only.
+- `fraud_agent_read` (the investigator's tools) can only read; `fraud_agent_write` can only write reports.
 - `fraud_app` is what the API uses. A new table or a new kind of write needs a `GRANT` in its migration.
 
 ## ML score

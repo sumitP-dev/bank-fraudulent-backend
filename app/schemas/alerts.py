@@ -61,11 +61,22 @@ class EventRecord(BaseModel):
     occurred_at: datetime
 
 
+class TimelineEntry(BaseModel):
+    at: datetime
+    evidence_id: str
+    description: str
+
+
 class InvestigationOut(BaseModel):
+    """Written by an LLM. Advice only, and to be shown as plain text."""
+
     status: InvestigationStatus
     summary: str | None
+    timeline: list[TimelineEntry]
     evidence_ids: list[str]
     recommendation: str | None
+    model: str | None
+    failure: str | None
     created_at: datetime
 
 

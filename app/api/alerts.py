@@ -75,12 +75,7 @@ def get_alert(alert_id: Id, db: Database) -> AlertDetail:
         )
         .order_by(Event.occurred_at)
     )
-    investigation = db.scalar(
-        select(Investigation)
-        .where(Investigation.alert_id == alert_id)
-        .order_by(Investigation.created_at.desc())
-        .limit(1)
-    )
+    investigation = db.scalar(select(Investigation).where(Investigation.alert_id == alert_id))
     history = db.scalars(
         select(AuditLog).where(AuditLog.target == transfer.id).order_by(AuditLog.created_at)
     )
